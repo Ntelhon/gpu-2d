@@ -3,13 +3,17 @@
 # Run the G2D bare-metal test on a Genesys2 with the Cheshire + G2D bitstream (Phase 7). Runs on the machine the
 # board is connected to, from the unpacked board package (make fpga-package). Writes everything to ./results/.
 #
-#   ./run_board.sh [--async] [--no-program] [--uart /dev/ttyUSBx] [--timeout 900] [--kill-hw-server] [--jtag-khz 8000]
+#   ./run_board.sh [--async] [--program] [--uart /dev/ttyUSBx] [--timeout 900] [--kill-hw-server] [--jtag-khz 8000]
 #                [--gdb]
 #
 # --async (v1.1): the bitstream with G2D's core on its own 100 MHz clock (g2d_chs_async.genesys2.bit); the results go
 # to ./results_async/ so that both builds can be run one after the other.
 #
-# Needs: vivado (only to program; or program yourself with --no-program, e.g. openFPGALoader -b genesys2),
+# --program: program the bitstream with Vivado first. Without it (default since 2026-11-23) the FPGA must already hold
+# the package's bitstream (programmed earlier, or by yourself, e.g. openFPGALoader -b genesys2); --no-program is still
+# accepted and does nothing.
+#
+# Needs: vivado (only with --program),
 # openocd >= 0.12, python3, stty. OpenOCD (openocd/openocd_g2d.tcl) loads the program image over JTAG in 256 KB
 # chunks, checks each with a CRC computed on the board (reloads bad ones), sets pc to the entry point, resumes and
 # exits; no GDB and no GDB port. With --gdb, riscv64-unknown-elf-gdb loads the ELF through OpenOCD's GDB port 3333
@@ -26,7 +30,7 @@
 set -uo pipefail
 cd "$(dirname "$0")"
 
-PROGRAM=1
+PROGRAM=0
 UART=""
 TIMEOUT=900
 KILL_HWS=0
@@ -37,7 +41,8 @@ RES=results
 while [ $# -gt 0 ]; do
   case "$1" in
     --async) BIT=g2d_chs_async.genesys2.bit; RES=results_async ;;
-    --no-program) PROGRAM=0 ;;
+    --program) PROGRAM=1 ;;
+    --no-program) PROGRAM=0 ;;   # the default; kept so older command lines still work
     --uart) UART=$2; shift ;;
     --timeout) TIMEOUT=$2; shift ;;
     --kill-hw-server) KILL_HWS=1 ;;
@@ -77,8 +82,8 @@ recovery() {
   cat <<'TXT' | tee -a $RES/run.txt
 Recovery (Cheshire docs/tg/xilinx.md: resetting during a debug session is not supported):
   1. this script has stopped GDB and OpenOCD (check: pgrep -a openocd);
-  2. press CPU_RESET on the Genesys2 (or power-cycle and re-run without --no-program);
-  3. re-run ./run_board.sh --no-program (add --async if this was the async bitstream).
+  2. press CPU_RESET on the Genesys2 (or power-cycle and re-run with --program);
+  3. re-run ./run_board.sh (add --async if this was the async bitstream).
 If OpenOCD cannot open the adapter: another program holds the USB-JTAG (Vivado hw_server, a GUI): close it or run with
 --kill-hw-server. If the UART stays silent: check SW1..SW0 = 0 (passive boot) and the --uart port (results/env.txt).
 TXT
@@ -86,7 +91,7 @@ TXT
 
 if [ $PROGRAM = 1 ]; then
   step "program FPGA (Vivado hardware manager)"
-  command -v vivado >/dev/null || { echo "vivado not in PATH: program the bitstream yourself and use --no-program"; exit 2; }
+  command -v vivado >/dev/null || { echo "vivado not in PATH: program the bitstream yourself and run without --program"; exit 2; }
   hws_before=$(pgrep -x hw_server)
   vivado -mode batch -nojournal -log $RES/program.log -source program.tcl -tclargs "$BIT" \
     >/dev/null 2>&1 || true

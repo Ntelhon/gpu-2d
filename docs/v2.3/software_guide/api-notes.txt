@@ -1,0 +1,87 @@
+# Public function | Behaviour and contract, verified against the source definition.
+vg_lite_init | Opens the linked HAL, checks ID, allocates command and scratch buffers, soft-resets the device and enables fence/error IRQs. Both tessellation dimensions are ignored. A repeated init on an open context returns success. Use init(0, 0) at startup.
+vg_lite_close | Retires work or attempts reset, releases driver resources when safe, closes the HAL and clears the context. An already closed context succeeds. Call after freeing application buffers.
+vg_lite_get_info | Writes the API, header and release version constants and clears the reserved field. Requires non-null info. No open device is needed.
+vg_lite_get_product_info | Returns name length 3. If supplied, name receives G2D plus terminator and must have room for four characters. Optional outputs return ID and hardware version, or the compile-time version when closed.
+vg_lite_query_feature | Returns 1 for fixed supported cases, the relevant feature value for recognized optional cases, and 0 otherwise. Query after init. Use HWCFG and check draw results for capabilities that this switch does not report.
+vg_lite_finish | Flushes pending work and retires all outstanding driver-owned command buffers. Successful return permits CPU readback of tracked target ranges.
+vg_lite_flush | Kicks pending work unless none is queued locally. Can wait for queue space or buffer reuse. Call finish before relying on all results.
+vg_lite_get_register | Reads an aligned byte offset below 4096 into non-null result with an open context. Use G2D_CSR_ID to check device identity. The HAL read itself returns a value without an error channel.
+vg_lite_get_mem_size | Writes zero to non-null size and returns success. The driver leaves memory-pool accounting to the HAL.
+vg_lite_set_tess_buffer | Checks the context and accepts the arguments without configuring tessellation memory.
+vg_lite_set_command_buffer_size | Sets each driver-allocated command buffer size before init. Supply at least 4096 bytes in multiples of 64. Changing it while open returns VG_LITE_ALREADY_EXISTS.
+vg_lite_set_command_buffer | Replaces command storage in an open context after quiescing. The caller supplies a 64-byte-aligned, HAL-mappable GPU low address and size in one 4 GiB window. Each half rounds down to a multiple of 64 and must be at least 4096 bytes. The caller retains ownership.
+vg_lite_set_memory_pool | Accepts command, tessellation and render buffer types with POOL_1. POOL_2 returns VG_LITE_NOT_SUPPORT. Unknown type or pool is invalid.
+vg_lite_frame_delimiter | Accepts END_FLAG and FRAME_END_FLAG. Submits pending commands and additionally waits for retirement if stall_flag is nonzero.
+vg_lite_g2d_set_mem_attr | Writes the separate read/write MEM_ATTR directions from non-null structures. Each cache and qos value is at most 15 and each prot value at most 7.
+vg_lite_g2d_set_mem_qos | Programs read/write burst counts and gaps. Limits accept 0–31 and gaps 0–255. Zero selects no added run-time restriction for that field.
+vg_lite_allocate | Allocates a GPU-visible buffer and fills stride, CPU pointer, handle and address fields. Set width, height, format and a supported linear layout. Allocation and rendering validation differ.
+vg_lite_free | Releases an owned allocation after successful quiescence or a confirmed recovery. On an unconfirmed stop it skips freeing the buffer. Use on a surface returned by allocate.
+vg_lite_upload_buffer | Copies input rows from data and stride arrays into a configured CPU-visible surface and cleans the written ranges. Supply plane 0 and any additional data required by the format.
+vg_lite_map | Wraps existing GPU-visible memory with VG_LITE_MAP_USER_MEMORY. Requires a valid address, stride and format and either a CPU pointer or a HAL-readable address. fd is ignored.
+vg_lite_unmap | Quiesces GPU access and clears the caller's borrowed buffer memory and address fields if safe. The caller still owns the backing store.
+vg_lite_flush_mapped_buffer | Cleans then invalidates the main stride-by-height range for a buffer with non-null memory. This call does not wait for GPU completion or iterate auxiliary YUV planes.
+vg_lite_set_pixel_matrix | Copies 20 coefficients and the channel enable mask, then recomposes colour state. Supply both arguments. Requires the colour unit.
+vg_lite_set_gamma | Stores no, linear or nonlinear conversion for subsequent applicable draws. Other values are invalid. Requires the colour unit.
+vg_lite_enable_color_transform | Enables the stored colour transform and recomposes colour state. Requires the colour unit.
+vg_lite_disable_color_transform | Disables the stored colour transform and recomposes colour state. Requires the colour unit.
+vg_lite_set_color_transform | Stores A, R, G and B scale and bias pairs from non-null values, then recomposes colour state. Enable it for affected draws. Requires the colour unit.
+vg_lite_clear | Queues a no-blend solid clear of a usable target. A null rect covers the surface before clipping. Use finish before CPU inspection.
+vg_lite_blend_func | Configures source/destination factors, final equation and channel modes for programmable Porter-Duff blend. Alpha factors are at most 8, colour factors at most 16, equation at most 4, and channel codes are 0–10 or bypass. Draw-time feature checks still apply.
+vg_lite_blit | Queues an image draw from source to target, using the transform, blend, filter and image-mode colour. The source covers the full image. The selected mode and formats must form a supported combination.
+vg_lite_blit_rect | Selects the input rectangle of the source. A non-null rect's upper-left texel is placed at the matrix origin. Uses the same draw validation as blit.
+vg_lite_blit2 | Queues two image draws in source0 then source1 order with separate matrices and common blend/filter. Multiplication colour is white. If the second call fails, the first may already have been queued.
+vg_lite_copy_image | Copies the source region at sx and sy into the target at dx and dy using integer translation, point sampling and blend NONE. Pass width and height in pixels.
+vg_lite_set_CLUT | Sets the driver table used by indexed image sources. Provide 1–256 colour words. The driver copies the generation into command-buffer scratch when needed.
+vg_lite_set_scissor | Sets and enables the single clipping rectangle by endpoints and replaces the rectangle union. The all-minus-one tuple disables clipping.
+vg_lite_scissor_rects | Builds a disjoint union from nums rectangles in target space. Zero disables scissor. The driver can return VG_LITE_OUT_OF_RESOURCES if the internal representation is exceeded.
+vg_lite_enable_scissor | Enables the previously configured clipping state for subsequent draws.
+vg_lite_disable_scissor | Disables clipping from the configured scissor. Target bounds still apply.
+vg_lite_source_global_alpha | Sets source alpha mode and byte value for subsequent applicable draws. Mode must be normal, global or scaled.
+vg_lite_dest_global_alpha | Sets destination alpha mode and byte value for subsequent applicable draws. Mode must be normal, global or scaled.
+vg_lite_set_color_key | Programs four source colour-key entries. Use the header's per-key channel fields; image draws apply the configured keys.
+vg_lite_enable_dither | Enables ordered target dithering for subsequent draws.
+vg_lite_disable_dither | Disables target dithering for subsequent draws.
+vg_lite_gaussian_filter | Sets finite centre, axial and corner weights. The implementation quantizes to signed fixed point and the optional strict build rejects invalid normalization or negative weights. The draw must request Gaussian filtering on an eligible source.
+vg_lite_set_mirror | Selects top-bottom or bottom-top target row orientation for subsequent draws. Other orientation values are invalid.
+vg_lite_init_grad | Initializes an empty legacy linear-gradient object, assigns its identity matrix and allocates stop and ramp storage. Clear the object after use.
+vg_lite_clear_grad | Releases legacy ramp and host stop storage. Pass the object initialized by init_grad.
+vg_lite_update_grad | Generates and uploads a ramp from the configured legacy stops. Set at least one stop and retain the initialized ramp allocation.
+vg_lite_get_grad_matrix | Returns a borrowed pointer to the legacy gradient matrix, or NULL for a null object. Modify before drawing.
+vg_lite_set_grad | Copies a nonempty legacy stop list of up to 16 entries. Each stop position lies in 0–255, in nondecreasing order. Call update_grad after changing it.
+vg_lite_draw_grad | Queues a path draw using the legacy linear ramp. Provide the target, path, fill rule, path matrix, prepared gradient and supported blend.
+vg_lite_clear_linear_grad | Frees extended linear-gradient ramp and host stop storage. Use on the zero-initialized and prepared gradient object.
+vg_lite_update_linear_grad | Builds the extended linear ramp from the configured stops and pre-multiplication option. Set the stops before updating.
+vg_lite_get_linear_grad_matrix | Returns the extended linear gradient's mutable matrix, or NULL for a null object. The object retains ownership.
+vg_lite_set_linear_grad | Updates a zero-initialized extended linear object with a nonempty supported stop count, geometry and spread mode. Creates an identity matrix and ramp storage on first use. Call update_linear_grad before drawing.
+vg_lite_draw_linear_grad | Draws a path with an extended linear ramp and separate gradient transform. An affine gradient matrix is required. Filter is ignored. Paint colour is used for FILL spread.
+vg_lite_clear_radial_grad | Frees radial ramp and host stop storage after the relevant draw work is safe to retire.
+vg_lite_update_radial_grad | Builds and uploads a configured radial ramp. Requires a set radial gradient with stop data and ramp storage.
+vg_lite_get_radial_grad_matrix | Returns the radial gradient's mutable matrix, or NULL for a null object. The object retains ownership.
+vg_lite_set_radial_grad | Stores the nonempty radial stop list, geometry, pre-multiplication and spread in a zero-initialized or existing gradient. Allocates ramp storage when needed. Call update_radial_grad before drawing.
+vg_lite_draw_radial_grad | Draws a path with a prepared radial gradient. Requires the radial unit and supported geometry and affine gradient transform. The filter argument is ignored.
+vg_lite_create_masklayer | Creates an A8 mask surface and queues an initial fill of 255. Requires the mask unit and dimensions in 1–8192.
+vg_lite_fill_masklayer | Queues replacement alpha in a rectangle of an allocated A8 layer. A null rect selects the whole layer.
+vg_lite_blend_masklayer | Queues clear, fill, set, union, intersect or subtract on an A8 mask destination. Requires an A8 source for operations other than clear/fill. Rect limits the destination region.
+vg_lite_render_masklayer | Applies a path to an A8 layer using the selected mask operation and fill rule. The path coverage and paint alpha supply the rendered mask input where applicable.
+vg_lite_set_masklayer | Selects an allocated A8 layer and signed 16-bit X/Y origin for subsequent masked draws.
+vg_lite_enable_masklayer | Turns masking on where the layer is set. With the mask unit absent it returns VG_LITE_NOT_SUPPORT.
+vg_lite_disable_masklayer | Turns masking off for subsequent drawing.
+vg_lite_destroy_masklayer | Releases an allocated A8 layer and clears active mask selection if it matches the destroyed layer.
+vg_lite_identity | Writes a 3 × 3 identity matrix into a non-null destination. Useful before translation or scaling.
+vg_lite_translate | Composes translation by x and y with an existing matrix in place. Initialize the matrix first.
+vg_lite_scale | Composes scale_x and scale_y with an existing matrix in place. Initialize the matrix first.
+vg_lite_rotate | Composes a rotation in degrees with an existing matrix in place. Initialize the matrix first.
+vg_lite_get_transform_matrix | Constructs a projective transform from four input and output points. Invalid or unsolvable point geometry produces an error. Supply valid arrays and matrix storage.
+vg_lite_init_path | Initializes a caller-owned path descriptor and references the supplied encoded storage. Supply S8, S16, S32 or FP32, a supported quality and bounds. A nonzero byte length requires a data pointer.
+vg_lite_init_arc_path | Uses the same initialization contract as init_path, including arc-capable path data support.
+vg_lite_clear_path | Drops driver-held edge and stroke resources and clears fields. Caller-owned path storage remains the caller's.
+vg_lite_upload_path | Marks a path for cached GPU edge storage. The first compatible draw builds the edge list. Reuse requires compatible path state and transform.
+vg_lite_get_path_length | Returns bytes required for the opcode sequence in the selected encoding, or 0 for an unknown opcode, unsupported format or null opcode array.
+vg_lite_append_path | Packs segment opcodes and coordinates into existing path storage. Supply the segment count and enough capacity. The implementation writes from the start and updates path length.
+vg_lite_set_path_type | Selects fill, stroke, fill-and-stroke or the recognized fill alias on a valid path descriptor.
+vg_lite_set_stroke | Sets caps, joins, line width, miter limit, optional dash pattern/phase and stroke colour. The driver owns a copy of the dash settings. Update and then draw the path using stroke mode.
+vg_lite_update_stroke | Requires stored stroke data and marks it valid for drawing. Call after configuring the stroke.
+vg_lite_draw | Queues a solid path draw with the selected target, fill rule, path transform, blend and colour. The driver prepares edge records and implements the requested fill/stroke path type.
+vg_lite_draw_pattern | Queues a path filled from pattern_image, with independent path and pattern transforms. Pass the supported wrap mode, blend, filter and relevant paint/border colours.
+vg_lite_g2d_set_pattern_color_mode | Chooses whether VG_LITE_PATTERN_COLOR uses a border texel or a solid colour outside the image. Set before subsequent pattern draws.

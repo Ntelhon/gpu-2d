@@ -238,11 +238,15 @@ vg_lite driver links with. Licences: kernel part GPL-2.0-only OR MIT, binding GP
 - One opener at a time (`EBUSY`): the vg_lite driver owns fences and soft-reset recovery. Threads of that process
   share it through the driver lock (§6.1). Several processes would need a kernel command scheduler (not in v2.0).
 - ioctls (`sw/linux/uapi/g2d_ioctl.h`, `G2D_IOCTL_VERSION` 1): `INFO` (ID, version, pool size, GPU base, `mem_base_hi`),
-  `REG_READ` / `REG_WRITE`, `ALLOC` / `FREE` (pool ranges, freed when the file is closed), `WAIT` (until the
+  `REG_READ` / `REG_WRITE`, `ALLOC` / `FREE` (pool ranges, freed when the file is closed: closing does **not**
+  wait for or reset the GPU, so finish the work first, e.g. `vg_lite_close`, which quiesces), `WAIT` (until the
   interrupt count differs from the caller's last seen count, or the timeout), `SYNC`; `mmap` maps the pool.
 - Interrupt: level, acknowledged in the handler (`IRQ_STATUS` written back), counted, waiters woken.
-- `SYNC` is a full fence (`mb()`): the pool is coherent DMA memory; on Cheshire's CVA6 the fence also writes back and
+- `SYNC` is a full fence (`mb()`) for both directions: it checks the range but does no per-range cache
+  maintenance, because the pool is coherent DMA memory; on Cheshire's CVA6 the fence also writes back and
   invalidates the D-cache (OPEN_QUESTIONS Q-LNX-1).
+- The pool comes from the coherent DMA API with a 64-bit mask and must share one high address word. The kernel does
+  not check it against the GPU's `ADDR_W`: with `ADDR_W` = 32 the platform must place the pool below 4 GiB.
 - Access: give `/dev/g2d` (mode 0660) to trusted users only, as for UIO: the window confines GPU memory accesses,
   not every effect of the register interface (e.g. a soft reset).
 
@@ -258,8 +262,11 @@ through the ioctls above; `time_us` from `CLOCK_MONOTONIC`; `mem_base_hi` from `
 - `test_linux_hal` (ctest, host): the Linux HAL over a fake `/dev/g2d` with the kernel driver's semantics on the
   golden model (`sw/tests/linux/fake_g2d.c`): `EBUSY`, `EPERM` on the window registers, out-of-pool addresses
   refused, and the shared drawing sequence alone and in three threads giving the model HAL's CRCs.
-- Board bring-up (user): `insmod g2d.ko`, `/dev/g2d` appears, `dmesg` shows the pool; then a vg_lite program linked
-  with `sw/hal/linux` (a Linux-target RISC-V toolchain is needed for user space; not installed here).
+- Board: `make linux-image` (docs/FPGA.md §6) builds an SD-card image of Cheshire's Linux with `g2d.ko`, the G2D
+  device-tree node and the self-test `g2d-selftest` (run once at boot): `insmod g2d.ko`, `/dev/g2d`, then
+  `g2d_linux_test` (the Linux HAL test above on the real device) against the golden model's CRCs. Own programs: link
+  the vg_lite driver with `sw/hal/linux` using the buildroot toolchain of that build
+  (`<cva6-sdk>/buildroot/output/host/bin/riscv64-buildroot-linux-gnu-gcc`, flags as in `fpga/scripts/build_linux.sh`).
 
 ## 8. HAL reference and porting guide
 

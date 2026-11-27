@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 491" width="860" height="491" role="img" aria-labelledby="memory-title memory-desc">
+<title id="memory-title">System resources, memory IDs and corresponding local stores</title>
+<desc id="memory-desc">External resource types associated with fixed G2D read and write IDs and local stores.</desc>
+<defs>
+<marker id="end" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#486474"/></marker>
+<marker id="start" viewBox="0 0 8 8" refX="0" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M8,0 L0,4 L8,8 Z" fill="#486474"/></marker>
+</defs>
+<style>
+text {font-family:"DejaVu Sans",sans-serif; font-size:14px; fill:#132d3d}
+.heading {font-size:15px;font-weight:700}
+.mono {font-family:"DejaVu Sans Mono",monospace;font-size:13px;fill:#486474}
+.eyebrow {font-size:13px; fill:#486474; font-weight:700; letter-spacing:1px}
+.muted {font-size:13px; fill:#486474}
+.label {font-size:13px; fill:#486474}
+</style>
+<rect width="860" height="491" fill="#ffffff"/>
+<path d="M241,73 L326,73" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M512,73 L598,73" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M241,132 L326,132" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M512,132 L598,132" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M241,191 L326,191" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M512,191 L598,191" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M241,250 L326,250" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M512,250 L598,250" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M241,309 L326,309" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M512,309 L598,309" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M241,368 L326,368" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M512,368 L598,368" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M598,427 L512,427" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M326,427 L241,427" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<text x="96" y="32" text-anchor="middle" class="eyebrow">SYSTEM MEMORY</text>
+<text x="419" y="32" text-anchor="middle" class="eyebrow">G2D AXI CLIENT</text>
+<text x="739" y="32" text-anchor="middle" class="eyebrow">LOCAL MEMORY / QUEUE</text>
+<rect x="15" y="53" width="226" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="128.0" y="78.5" text-anchor="middle" class="heading">Command list</text>
+<rect x="326" y="53" width="186" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="419.0" y="78.5" text-anchor="middle" class="heading">Read ID 0</text>
+<rect x="598" y="53" width="246" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="721.0" y="78.5" text-anchor="middle" class="heading">Prefetch beat RAM</text>
+<rect x="15" y="112" width="226" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="128.0" y="137.5" text-anchor="middle" class="heading">Target prior pixels</text>
+<rect x="326" y="112" width="186" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="419.0" y="137.5" text-anchor="middle" class="heading">Read ID 1</text>
+<rect x="598" y="112" width="246" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="721.0" y="137.5" text-anchor="middle" class="heading">Destination beat RAM</text>
+<rect x="15" y="171" width="226" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="128.0" y="196.5" text-anchor="middle" class="heading">Image / plane data</text>
+<rect x="326" y="171" width="186" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="419.0" y="196.5" text-anchor="middle" class="heading">Read ID 2</text>
+<rect x="598" y="171" width="246" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="721.0" y="196.5" text-anchor="middle" class="heading">Banked line cache</text>
+<rect x="15" y="230" width="226" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="128.0" y="255.5" text-anchor="middle" class="heading">Path edge records</text>
+<rect x="326" y="230" width="186" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="419.0" y="255.5" text-anchor="middle" class="heading">Read ID 3</text>
+<rect x="598" y="230" width="246" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="721.0" y="255.5" text-anchor="middle" class="heading">Edge / winding RAMs</text>
+<rect x="15" y="289" width="226" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="128.0" y="314.5" text-anchor="middle" class="heading">Ramp / palette</text>
+<rect x="326" y="289" width="186" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="419.0" y="314.5" text-anchor="middle" class="heading">Read ID 4</text>
+<rect x="598" y="289" width="246" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="721.0" y="314.5" text-anchor="middle" class="heading">Shared table RAM</text>
+<rect x="15" y="348" width="226" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="128.0" y="373.5" text-anchor="middle" class="heading">A8 mask data</text>
+<rect x="326" y="348" width="186" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="419.0" y="373.5" text-anchor="middle" class="heading">Read ID 5</text>
+<rect x="598" y="348" width="246" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="721.0" y="373.5" text-anchor="middle" class="heading">Mask beat RAM</text>
+<rect x="15" y="407" width="226" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="128.0" y="432.5" text-anchor="middle" class="heading">Updated target</text>
+<rect x="326" y="407" width="186" height="41" rx="5" fill="#eaf4f7" stroke="#137181"/>
+<text x="419.0" y="432.5" text-anchor="middle" class="heading">Write ID 0</text>
+<rect x="598" y="407" width="246" height="41" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="721.0" y="432.5" text-anchor="middle" class="heading">Fill / write combiner</text>
+<text x="15" y="480" text-anchor="start" class="muted">Arrows show payload direction. The write path selects fill data or write-combiner data.</text>
+</svg>

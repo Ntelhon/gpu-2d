@@ -73,8 +73,10 @@ with VGLite through the G2D driver (`spec/api-subset.md`).
     synchronizer. The ASIC value (2 or 3 at 600 MHz) follows the library's metastability data (ASIC step).
 - `irq_o` is a level output synchronous to `clk_i`, driven straight from a flop (no glitches) and held until
   software clears the status bit. The integrator synchronises it into the interrupt controller domain (a 2–3
-  flop synchronizer is enough). With `CFG_ASYNC = 1` the write that clears IRQ_STATUS reaches the core a few
-  cycles after its B response; drivers read IRQ_STATUS back after clearing it (as for any posted write).
+  flop synchronizer is enough). Configuration writes are not posted: the write is executed in the core domain and its B
+  response is produced there, so with `CFG_ASYNC = 1` the B FIFO returns B only after the register has changed
+  (corrected 2026-11-27, docs/v2.3 D-01). `irq_o` still falls one core cycle after the clearing write (it is
+  registered) plus the interrupt controller's synchronizer; drivers read IRQ_STATUS back after clearing it.
 
 ### 2.2 Reset (decision 2026-10-15)
 
@@ -89,7 +91,12 @@ with VGLite through the G2D driver (`spec/api-subset.md`).
 - **Core reset distribution (v1.7):** inside `g2d_top` the core-domain reset passes `RST_STAGES` (default 2) flops
   (`g2d_rst_sync`: cleared asynchronously by `rst_ni`, shifting a 1 in), whose output is replicated by the tools to cut
   the fan-out of the reset recovery paths. Assertion stays asynchronous; de-assertion reaches the core `RST_STAGES`
-  clock edges after `rst_ni` rises (the AXI ports hold their ready signals low meanwhile). The port domains of the
+  clock edges after `rst_ni` rises. **Known deviation (docs/v2.3 D-01, 2026-11-27):** the ports do *not*
+  hold READY low meanwhile. In the single-clock build the configuration slave runs on the delayed core reset and its
+  AWREADY / WREADY / ARREADY are the inverted, reset-cleared "full" flags, i.e. 1 during reset, so an AXI4-Lite
+  request started in the `RST_STAGES` cycles after `rst_ni` rises completes its handshake but is lost.
+  **Integration rule until fixed:** no configuration access for `RST_STAGES` + 1 core cycles after `rst_ni` rises.
+  RTL fix planned for v2.4 (OPEN_QUESTIONS Q-RTL-11): READY gated by a flop set after the core reset is released. The port domains of the
   async build use their resets directly (they hold only one side of the CDC FIFOs; OPEN_QUESTIONS Q-TEST-5).
 - RTL style: `always_ff @(posedge clk_i or negedge rst_ni)`, applied consistently. Datapath registers
   that do not need reset (pipeline data qualified by a valid bit) are not reset (smaller ASIC area).
@@ -121,7 +128,7 @@ with VGLite through the G2D driver (`spec/api-subset.md`).
 | `DATA_W` | 64 | 64, 128 | AXI4 master data width |
 | `ADDR_W` | 32 | 32..64 | AXI4 master address width. Bits above 31 come from `MEM_BASE_HI` |
 | `ID_W` | 4 | ≥ 3 | AXI4 ID width (ID = read client index) |
-| `MAX_BURST_BYTES` | 256 | 64..4096 (power of 2) | Largest burst issued |
+| `MAX_BURST_BYTES` | 256 | 64..4096 (power of 2), at most 256 beats: ≤ 2048 at `DATA_W` 64 (elaboration check, §4.2) | Largest burst issued |
 | `RD_OUTSTANDING` | 16 | 1..32 | Outstanding read bursts (total); v1.7: 16 (was 8), needed for ≥ 0.85 px/clk blended tiled blits at 90-cycle latency (Q-PERF-2); Cheshire accepts 24 per master |
 | `WR_OUTSTANDING` | 8 | 1..32 | Outstanding write bursts |
 | `KICK_DEPTH` | 4 | 2..16 | Command-buffer kick queue depth |
@@ -183,6 +190,13 @@ uses `g2d_top_axi` behind PULP's ATOP filter since v1.9.
 - The window check works per burst on the requested bytes, with a 33-bit cursor, so a request that wraps
   past 2^32 is a violation. A violating burst is not issued; the rest of that request is dropped
   (`ADDR_RANGE`, `ERR_ADDR` = first byte of the violating burst).
+- v2.3 (ASIC timing, docs/ASIC.md): each read client's request enters the read engine through a two-entry register
+  slice, so the arbiter sees only registers and a client's `ready` depends on its own slice only. The splitter works
+  in two steps per burst: one clock computes the burst (size, end address, beats, byte masks, window check) into
+  registers, the next clock issues it; the next request may be taken in the clock that issues the last burst of
+  the current one, so a one-burst request still takes two clocks. A request is accepted one clock earlier and
+  issued two clocks later than before; the AXI transactions, their order and the window check are unchanged. A
+  request withdrawn under `stop_i` after it entered its slice is taken and dropped, like the rest of a request.
 
 ### 4.2.1 Memory-port throttle (v1.9, CSR `MEM_QOS`)
 
@@ -204,7 +218,9 @@ controller). One gate per address channel (`g2d_axi_qos`) sits between the engin
 - **Read client** (`g2d_axi_rd`, one fixed ARID per client): request = byte address + byte length − 1
   (1..65536 bytes). Responses come back in request order per client as DATA_W-aligned beats with a byte
   mask of the requested bytes (`strb`), `last` on the final beat of the request and `err` on beats of a
-  burst answered with SLVERR/DECERR. RREADY is the ready of the client addressed by RID, so a client must
+  burst answered with SLVERR/DECERR. RREADY is the ready of the client addressed by RID (a combinational
+  `m_axi_rid_i` -> `m_axi_rready_o` path: a deviation from the AXI rule of no combinational paths between
+  interface inputs and outputs, docs/v2.3 D-11; R register slice planned for v2.4, OPEN_QUESTIONS Q-RTL-1), so a client must
   accept every beat it requested without depending on others: clients are credit-based (they request
   only what they can buffer). Client 0 is the command fetch, client 1 the destination reader, client 2 the
   source cache (Phase 3), client 3 the path edge loader and client 4 the gradient ramp loader (Phase 4).
@@ -385,6 +401,16 @@ g2d_walk ─► g2d_xform ─► g2d_tex_addr ─► g2d_src_cache ─► g2d_te
   `cov = 255`. IMAGE: `S` from the texel unit, `cov = 255` if the pixel passes the source test (§7.4 of
   rendering.md) and 0 otherwise. All pixels stay in walk order, so one join suffices.
 - POINT sampling is the bilinear datapath with zero fractions on one texel (weights 65536, 0, 0, 0).
+- v2.3, `g2d_dst_rd` (also the mask reader's byte reader): the span's beat count is computed when the span enters the
+  span queue, and the read request leaves through a two-entry register slice (`g2d_spill_reg`); credits are taken and
+  the unpack queue is written when a request enters the slice. No combinational path then runs from the span queue
+  through the read arbiter to the other read clients (the slow-corner critical path of the v2.0 ASIC layout,
+  docs/ASIC.md). One more clock from span to read request; pixel order and results unchanged. v2.3 second round: the spans
+  also enter through a two-entry register slice, so the walker's span arithmetic and the beat count are in
+  different clocks (one more clock). Rule: `stop_i` withdraws a request waiting in the slice, but its credits and
+  unpack-queue entry stay taken until `clr_i`. Every `stop_i` must therefore end with `clr_i`, as the soft reset
+  does (`soft_busy` stays high through the `soft_clr` cycle). A future use of `stop_i` without a clear must first
+  return those credits (docs/REVIEW_2026-11-26.md N-4).
 - v1.4 as built: `g2d_xform` outputs signed 32-bit `u, v` (33 + 2 stages: |U| divided by 4W, sign applied at the
   end) with the range test of the draw's wrap mode; `g2d_tex_addr` (7 stages) maps both texel coordinates per
   axis (clamp, COLOR border flags, REPEAT / REFLECT modulo with a per-draw reciprocal from two serial dividers
@@ -434,14 +460,14 @@ g2d_walk ─► g2d_xform ─► g2d_tex_addr ─► g2d_src_cache ─► g2d_te
 | Destination read buffer | 1 KB | 4 × 256 B bursts in flight |
 | Mask read buffer (v1.6) | 512 B | the mask reader's embedded destination reader (A8 spans) |
 | Write combine buffer | 512 B | 2 × 256 B span buffers (SRAM data, flop byte strobes) |
-| Source cache pixel FIFO | 3.5 KB | 256 × 107 bit, latency-hiding queue between tag and data stage (Phase 4: 128 → 256; v1.4: the tag grew from 8 to 34 bits: request mask, sub-byte shifts, border flags, FILL, dither position) |
+| Source cache pixel FIFO | 3.7 KB | 256 × 119 bit (elaborated default, 2026-11-27), latency-hiding queue between tag and data stage (Phase 4: 128 → 256; v1.4: the tag grew from 8 to 34 bits: request mask, sub-byte shifts, border flags, FILL, dither position) |
 | Gradient ramp / CLUT | 1 KB | 256 × 32 bit in DATA_W/32 banks; reuse rule below; also the colour table of indexed sources (v1.4) |
 | Edge buffer | 12.6 KB | 512 edges × 202 bit (constants: Xa, Ya, Yb, dx, dy, dir, sample and row steps) |
-| Edge state | 3.3 KB | 512 × 52 bit (crossing state xt, r of the active edges) |
-| Active list | 0.6 KB | 512 × 9 bit |
+| Edge state | 6.5 KB | 2 × 512 × 52 bit (crossing state xt, r of the active edges; two parity buffers) |
+| Active list | 1.1 KB | 1024 × 9 bit |
 | Winding accumulator | 8 KB | 2 buffers × 16 banks × 256 × 8 bit (double-buffered, Phase 4 A6) |
 | Edge / beat FIFOs | 1 KB | edge loader 512 B, destination 1 KB (above), command prefetch 512 B (above) |
-| **Total** | **≈ 45 KB** | Single-port / 1r1w SRAM macros on ASIC, BRAM on FPGA (Q-RTL-7: edge buffer is the largest) |
+| **Total** | **45 048 B** (360 384 bits in 48 1r1w arrays, elaborated default) | Single-port / 1r1w SRAM macros on ASIC, BRAM on FPGA (Q-RTL-7: edge buffer is the largest) |
 
 **Path rasterizer (Phase 4, `rtl/raster`).** Same structure as the golden model's `PathRaster`
 (model/src/raster.cpp): `g2d_edge_load` reads the list (read client 3), clamps, scales to 1/32 px, orients,
@@ -466,7 +492,8 @@ Target mirror (§5.8): the walker and the fill engine get a flipped base address
 (37 stages: six 32 × 15 products for T, U, V, sums with `>> 9` and saturation, two 32 × 32 squarers, a 64-bit add, the
 32-stage `g2d_isqrt` (restoring, one result bit per stage), then `(T >> 9) + S >> 8` and the shared spread logic,
 rendering.md §10.4). Both run under the same global stall, so throughput stays 1 px/clk; the radial path adds
-latency only. The index then uses the existing ramp, loader and reuse rule.
+latency only. The index then uses the existing ramp, loader and reuse rule. v2.3 (ASIC timing): both paths are
+one stage longer (3 and 38), an input register in front of the products.
 
 **Gradient (Phase 4, `rtl/gradient`).** `g2d_grad` computes the ramp index (rendering.md §10.1) right after
 the walker; the 8-bit index travels through the paint chain as its tag, and `g2d_ramp` looks it up at the
@@ -480,7 +507,7 @@ address parity}; the up-to-four texels of a bilinear quad are then in distinct b
 every bank serves at most one line per pixel (one 512-bit SRAM read per bank per clock). The set index
 is an XOR fold of the line address: with power-of-two strides a direct index maps a column of a rotated
 tile walk onto one set (measured: 1519 instead of 910 fills, 0.48 instead of 0.77 px/clk at 90-clock
-latency). The tag stage runs ahead of the data stage through a 128-pixel FIFO: a miss allocates the LRU
+latency). The tag stage runs ahead of the data stage through a 256-pixel FIFO: a miss allocates the LRU
 way among ways no queued pixel refers to (per-way lock counts), queues a 64-byte fill (read client 2)
 and marks the way pending; the data stage pops a pixel once all its lines are filled. Fills are always
 accepted, so the tag stage may stall but cannot deadlock. Untransformed copies use the same cache in

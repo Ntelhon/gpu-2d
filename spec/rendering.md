@@ -437,7 +437,7 @@ result ours equals it (`test_perspective_openvg_subset`: pixel set, point and bi
 with `W > 0` is drawn.
 
 When perspective is used, the driver scales `M⁻¹` so that `|W| ≤ 2^31` (up to rounding) at the corners
-of the draw rectangle (§9.3). The hardware result is exact for **all** coefficient values (Phase 3,
+of the draw rectangle, or, when the w row would not fit s1.30 that way, so that `max(|g|, |h|, |i|) = 1.999` (§9.3). The hardware result is exact for **all** coefficient values (Phase 3,
 decision A5): `U`, `V`, `W` are computed at full width, and only `u, v ∈ [0, 2^29)` can pass the source
 test (§7.4, `sx1, sy1 ≤ 8192`). Every other pixel is skipped, which is exactly what the formula above
 gives. So the divider only has to produce quotients below `2^29`: with `U ≥ 0` and `2U < W` it computes
@@ -446,6 +446,12 @@ gives. So the divider only has to produce quotients below `2^29`: with `U ≥ 0`
 ### 7.2 Source rectangle
 
 `[sx0, sx1) × [sy0, sy1)` = `[SRC_RECT_MIN.X0, SRC_RECT_MAX.X1) × [SRC_RECT_MIN.Y0, SRC_RECT_MAX.Y1)` inside the source image (the whole image, or the `blit_rect` rect).
+
+`vg_lite_blit_rect` (driver, v2.2, OPEN_QUESTIONS Q-API-31): the matrix maps the rect's top-left texel to its origin, as
+LVGL's VG-Lite unit and its simulator expect: texel `(x, y)` is drawn where `M` maps `(x - rect.x, y - rect.y)`. The
+driver draws with `M · T(-rect.x, -rect.y)` (composed in double: `m[i][2] - rect.x · m[i][0] - rect.y · m[i][1]` per
+row) and the source rectangle above, so the hardware is unchanged; texel coordinates and wrap modes stay those of the
+source image. Before v2.2 the driver used `M` unchanged (texels drawn as by a whole-image blit).
 
 ### 7.3 Filters
 
@@ -673,7 +679,12 @@ Inputs: API matrix `M` (source texel space → target space; texel `i` covers `[
 3. **Affine** (`g == 0 && h == 0`): divide all nine by `i`. `PERSP = 0`, `XF_G = XF_H = 0`,
    `XF_I = 2^30`.
    **Perspective**: `s = max |g*px + h*py + i|` over the four pixel centres of the draw rectangle corners
-   (`px ∈ {X0+0.5, X1−0.5}`, `py ∈ {Y0+0.5, Y1−0.5}`). If `s == 0` there is no draw. Divide all nine by `s`.
+   (`px ∈ {X0+0.5, X1−0.5}`, `py ∈ {Y0+0.5, Y1−0.5}`). If `s == 0` there is no draw. If any of `rha(g/s·2^30)`,
+   `rha(h/s·2^30)`, `rha(i/s·2^30)` is outside the signed 32-bit range, `s = max(|g|, |h|, |i|) / 1.999` instead (the
+   smallest `s` that fits keeps the most precision in the u and v rows; 2026-11-23:
+   a strong perspective far from the target origin, e.g. a card turning about its horizontal axis at y ≈ 200, has
+   `|i| ≥ 2s`; it was `VG_LITE_INVALID_ARGUMENT` before, although the hardware is exact for any coefficients, §7.1;
+   every other matrix keeps the corner `s` and its coefficients). Divide all nine by `s`.
    `PERSP = 1`, `XF_G = rha(g*2^30)`, `XF_H = rha(h*2^30)`, `XF_I = rha(i*2^30)`.
 4. `XF_A = rha(a*2^16)`, `XF_B = rha(b*2^16)`, `XF_C = rha(c*2^16)`, and likewise `XF_D..XF_F` from
    `d,e,f`. Any coefficient outside the signed 32-bit range gives `VG_LITE_INVALID_ARGUMENT`.

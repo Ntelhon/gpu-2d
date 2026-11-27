@@ -40,6 +40,8 @@ Integration and ASIC tools (v1.9, decision 2026-11-12; cloud container, no syste
 | OpenSTA | 3.2.0 (git 2947a0ca, 2026-11-10) | SDC check (`scripts/sta_sdc_check.py`), later STA | `git clone` The-OpenROAD-Project/OpenSTA into `~/tools/src/OpenSTA`, built by `~/tools/src/build_opensta.sh` in a `nix-shell` with cmake, tcl, swig, eigen, cudd 3.0.0, bison, flex, zlib, gtest; installed in `~/tools/opensta` |
 | LibreLane | 3.0.3 (nixpkgs 26.05; OpenROAD 26Q2, Yosys 0.62, Magic, Netgen, KLayout 0.30.8) | open RTL-to-GDS flow (Phase 8 / v2.0 ASIC numbers) | `nix-env -p ~/tools/nix-profiles/librelane -f ~/tools/nixpkgs/src -iA librelane`; PATH `~/tools/nix-profiles/librelane/bin`. Yosys has no slang plugin: `USE_SLANG: false` (built-in SystemVerilog frontend) |
 | IHP SG13G2 open PDK | IHP-Open-PDK commit 158c8ccb (2026-08-17), sparse: `libs.ref/sg13g2_stdcell`, `sg13g2_io`, `libs.tech/{librelane,klayout,magic,netgen}` (282 MB) | PDK for LibreLane / OpenSTA | `git clone --filter=blob:none` IHP-GmbH/IHP-Open-PDK into `~/tools/pdk/IHP-Open-PDK`, sparse checkout. 158c8cc, not HEAD: later commits use the `CELL_LIBS` variable of LibreLane 3.1 (dev only); ciel's PDK download hosts are not reachable here. Run: `librelane --manual-pdk --pdk-root ~/tools/pdk/IHP-Open-PDK --pdk ihp-sg13g2 --scl sg13g2_stdcell config.json` |
+| Pandoc, WeasyPrint | Pandoc 3.1.3 here (the manuals were first rendered with 3.1.11.1), WeasyPrint 70.0; PyMuPDF and Pillow for the optional check | v2.3 manuals: `docs/v2.3/tools/build_manuals.py`, `check_pdfs.py` (docs/v2.3/README.md) | Pandoc from the container image; `python3 -m venv ~/tools/docs-venv && ~/tools/docs-venv/bin/pip install WeasyPrint==70.0 PyMuPDF Pillow PyYAML` (2026-11-26). Needs Pango and the DejaVu Sans / Sans Mono fonts (present in the container) |
+| cffconvert | 2.0.0 | optional: validate `CITATION.cff` against the CFF 1.2.0 schema, convert it to BibTeX / APA (`cffconvert --validate -i CITATION.cff`); the test suite checks its fields without it | `~/tools/docs-venv/bin/pip install cffconvert` (2026-11-27) |
 
 Linux driver tools (v2.0 step B, 2026-11-12; `make linux-kmod`, `make linux-dt-check`; not in the setup script):
 
@@ -54,7 +56,12 @@ Linux driver tools (v2.0 step B, 2026-11-12; `make linux-kmod`, `make linux-dt-c
 | FreeRTOS Kernel | V11.3.3 (`8959280`) | FreeRTOS HAL tests (step A) | `scripts/fetch_freertos.sh` into `~/tools/src/FreeRTOS-Kernel-V11.3.3` |
 
 Not available here: a Linux-target RISC-V toolchain (`riscv64-unknown-linux-gnu`), so no full kernel build (the vDSO
-needs it) and no RISC-V build of the user-space HAL (OPEN_QUESTIONS Q-LNX-3).
+needs it) and no RISC-V build of the user-space HAL (OPEN_QUESTIONS Q-LNX-3). Added 2026-11-18 for the compile check
+of `g2d_linux_test` (`make linux-image` step `app`, docs/FPGA.md §6) only: nixpkgs `pkgsCross.riscv64.stdenv.cc`
+(GCC 15.3.0, glibc 2.42) in `~/tools/nix-profiles/rv64-linux-gcc` (`nix-env -p ~/tools/nix-profiles/rv64-linux-gcc
+-f ~/tools/nixpkgs/src -iA pkgsCross.riscv64.stdenv.cc`). The board image uses the buildroot toolchain of cva6-sdk
+instead (GCC and glibc of that buildroot), built by `make linux-image` on a machine where buildroot's download sites
+are reachable.
 
 ASIC run tools (v2.0 step C, 2026-11-13 .. 16; docs/ASIC.md; not in the setup script):
 

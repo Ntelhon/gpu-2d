@@ -11,7 +11,7 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 CHS_ROOT=${CHS_ROOT:-$HOME/tools/src/cheshire}
-RV_GCC_BIN=${RV_GCC_BIN:-$(dirname "$(command -v riscv64-unknown-elf-gcc)")}
+. "$(dirname "$0")/rv_gcc.sh"   # RV_GCC_BIN: a riscv64-unknown-elf-gcc that links RV64GC / LP64D
 OUT=${DOOM_OUT:-$ROOT/build/fpga/doom}
 DG=$ROOT/build/ext/doomgeneric/doomgeneric
 WAD=${DOOM_WAD:-$ROOT/build/ext/freedoom/freedoom1.wad}

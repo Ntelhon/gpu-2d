@@ -13,6 +13,7 @@ Files in this repository that are not the project's own work, with their licence
 | `sw/include/vg_lite.h` | VGLite API header, Vivante Corporation (version in `spec/vglite-reference.md`) | MIT (header comment) |
 | `fpga/cheshire/cheshire-g2d.patch` | Changes to Cheshire (`hw/cheshire_soc.sv`, `hw/rv_plic.cfg.hjson`) | Cheshire's licence, Solderpad Hardware License 0.51 |
 | `fpga/cheshire/axi_vga_g2d/` | `axi_vga` v0.1.3 of the PULP platform (ETH Zurich and University of Bologna), modified for this project (changes marked "G2D") | Solderpad Hardware License 0.51, SPDX `SHL-0.51` (`fpga/cheshire/axi_vga_g2d/LICENSE`, `LICENSES/SHL-0.51.txt`) |
+| `dv/models/xc7_cells_yosys.v` | Xilinx 7-series primitive simulation models from Yosys 0.62 (`techlibs/xilinx/cells_sim.v`, YosysHQ), unchanged subset; used by `scripts/netsim_raster.py` | ISC (notice in the file; `LICENSES/ISC.txt`) |
 | `sw/apps/doom/` | Platform layer for doomgeneric, written for this project | GPL-2.0-or-later (SPDX headers), because it links with doomgeneric |
 
 ## Fetched at build time (not stored here)

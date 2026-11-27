@@ -1,0 +1,5 @@
+tools OK: Verilator 5.052, Python 3.12.14, cocotb 2.1.0
+- V e r i l a t i o n   R e p o r t: Verilator 5.052 2026-09-05 rev v5.052
+- Verilator: Built from 19.573 MB sources in 68 modules, into 0.142 MB in 3 C++ files needing 0.000 MB
+- Verilator: Walltime 0.222 s (elab=0.061, cvt=0.050, bld=0.000); cpu 0.222 s on 1 threads; allocated 39.094 MB
+lint OK (63 units, 20 parameter variants, RAM variants: xilinx asic ihp, 10 IHP RAM sizes)

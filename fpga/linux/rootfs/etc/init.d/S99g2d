@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# Runs the G2D self-test once at boot (make linux-image); the result goes to the console (UART).
+case "$1" in
+  start) /usr/bin/g2d-selftest ;;
+  *) ;;
+esac

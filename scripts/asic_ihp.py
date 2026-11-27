@@ -5,7 +5,9 @@
   asic_ihp.py synth  --tag T --period NS            sv2v + LibreLane up to the synthesis checks
   asic_ihp.py pnr    --tag T --from-synth S --period NS [--util PCT] [--density PCT]
                                                      floorplan with generated macro placement, place, CTS, route,
-                                                     signoff (STA in three corners, DRC, LVS) from synthesis run S
+                                                     signoff (STA in three corners, DRC, LVS) from synthesis run S;
+                                                     v2.3 defaults: repair after global routing, 1.3 ns hold margin
+                                                     at the SRAM inputs, 3 routing threads, HEAVY_STEPS skipped
   asic_ihp.py resume --tag T                        continue an interrupted pnr from its first unfinished step
                                                      (new run pnr_rN started from the last finished step's state)
   asic_ihp.py prune  --tag T                        delete step views (odb, def, netlists, parasitics) that the
@@ -248,6 +250,7 @@ def std_cell_area(synth_run: Path) -> float:
 
 
 def cmd_pnr(a) -> int:
+    a.exclude_cell = [c for c in (a.exclude_cell if a.exclude_cell is not None else ["sg13g2_buf_1"]) if c]
     sd = OUT / a.from_synth
     synth_run = sd / "runs" / "synth"
     st = step_dir(synth_run, "checker-netlistassignstatements")
@@ -265,6 +268,26 @@ def cmd_pnr(a) -> int:
     # hold -0.4 .. -0.5 ns into SRAM pins after routing with the default 0.1 ns margin)
     cfg["PL_RESIZER_HOLD_SLACK_MARGIN"] = a.hold_margin
     cfg["PL_RESIZER_SETUP_SLACK_MARGIN"] = a.setup_margin
+    # v2.3 (docs/ASIC.md "Lessons"): the p20e repair ran on estimated wires only (hold 0.65 ns optimistic at the SRAM
+    # pins, the slow corner's buf_1 chains on long wires); design and timing repair after global routing see the
+    # routed wire lengths. Detailed routing: 3 threads (12.9 GB on p20e; 4 threads did not fit next to the router's
+    # other data on the 15 GB machine).
+    cfg["DRT_THREADS"] = a.drt_threads
+    # v2.3 second round (docs/ASIC.md): the slow corner's paths were dominated by chains of sg13g2_buf_1 fan-out
+    # buffers on long wires; place and route may not use it (synthesis still does: it is the PDK's SYNTH_BUFFER_CELL)
+    if a.exclude_cell:
+        pdk_list = PDK_ROOT / "ihp-sg13g2/libs.tech/librelane/sg13g2_stdcell/pnr_exclude.cells"
+        excl = d / "pnr_exclude.cells"
+        excl.write_text(pdk_list.read_text().rstrip("\n") + "\n" + "\n".join(a.exclude_cell) + "\n")
+        cfg["PNR_EXCLUDED_CELL_FILE"] = str(excl)
+    if a.post_grt:
+        cfg.update({
+            "RUN_POST_GRT_DESIGN_REPAIR": True,
+            "RUN_POST_GRT_RESIZER_TIMING": True,
+            "GRT_RESIZER_HOLD_SLACK_MARGIN": a.hold_margin,
+            "GRT_RESIZER_SETUP_SLACK_MARGIN": a.grt_setup_margin,
+            "GRT_RESIZER_ALLOW_SETUP_VIOS": True,
+        })
     cfg.update({
         "FP_SIZING": "absolute",
         "DIE_AREA": [0, 0, w, h],
@@ -288,10 +311,19 @@ def cmd_pnr(a) -> int:
     (d / "config.json").write_text(json.dumps(cfg, indent=2) + "\n")
     print(f"pnr {a.tag}: {len(insts)} macros, std cells {std / 1e6:.2f} mm2, die {w:.0f} x {h:.0f} um "
           f"({w * h / 1e6:.2f} mm2), period {a.period} ns")
-    skip = [x for s in (a.skip or []) for x in ("-S", s)]
+    skip = [x for s in ([] if a.all_steps else HEAVY_STEPS) + (a.skip or []) for x in ("-S", s)]
     rc = run_librelane(d, "pnr", ["-F", "OpenROAD.CheckSDCFiles", "-i", str(st / "state_out.json"), *skip])
     print(f"pnr rc={rc}")
     return rc
+
+
+# Steps p20e had to skip on the 4-CPU / 15 GB build machine (docs/ASIC.md "Run time and memory"): LibreLane's
+# multi-corner STA steps peak at 12.6 GB each (signoff timing is `asic_ihp.py sta`, one corner per run), the IR-drop
+# report and the design-LEF antenna property check did not fit either. `pnr --all-steps` runs them (larger machine).
+# Magic.DRC peaks above 13.9 GB on this design (killed by the 15 GB limit, p23a); KLayout.DRC was killed at 9 GB+ at
+# its derivation stage (p20e); SPICE extraction and LVS of the full chip are of the same size (docs/ASIC.md defects 4, 5)
+HEAVY_STEPS = ["OpenROAD.STAMidPNR", "OpenROAD.STAPrePNR", "OpenROAD.STAPostPNR", "OpenROAD.IRDropReport",
+               "Odb.CheckDesignAntennaProperties", "Magic.DRC", "KLayout.DRC", "Magic.SpiceExtraction", "Netgen.LVS"]
 
 
 # ---------------------------------------------------------------- resume
@@ -325,11 +357,25 @@ def cmd_resume(a) -> int:
     done = finished_steps(run)
     # step directories are created in the order of the flow log's "Running '<id>'" lines (skipped steps get none)
     ids = re.findall(r"Running '([\w.-]+)'", (run / "flow.log").read_text())
-    if not done or (not a.from_step and len(ids) <= len(done)):
+    # a resumed run interrupted in its first step finished nothing: restart that step from the state of the newest
+    # earlier run that finished one (container restarts can hit the same long step more than once)
+    first = ids[0] if ids else None
+    while not done and len(runs) > 1 and first:
+        runs, run = runs[:-1], runs[-2]
+        done = finished_steps(run)
+        if done:
+            ids = [x.name for x in done] + [first]
+    # the next step is the one logged after the last finished step: matched by its directory name ("NN-<id>", dots
+    # as dashes), not by counting, as composite steps (OpenROAD.RepairAntennas) log sub-steps that get no directory
+    slugs = [x.lower().replace(".", "-") for x in ids]
+    last = done[-1].name.split("-", 1)[1] if done else None
+    at = max((i for i, x in enumerate(slugs) if x == last), default=len(done) - 1)
+    if not done or (not a.from_step and len(ids) <= at + 1):
         sys.exit(f"error: cannot tell the next step of {run} ({len(done)} finished, {len(ids)} started)")
-    nxt, state = a.from_step or ids[len(done)], done[-1] / "state_out.json"
+    nxt, state = a.from_step or ids[at + 1], done[-1] / "state_out.json"
+    runs = pnr_runs(d)
     tag = f"pnr_r{len(runs)}"
-    skip = [x for s in (a.skip or []) for x in ("-S", s)]
+    skip = [x for s in ([] if a.all_steps else HEAVY_STEPS) + (a.skip or []) for x in ("-S", s)]
     print(f"resume {a.tag}: {run.name} finished {done[-1].name}; {tag} from {nxt}" + (f", skip {a.skip}" if skip else ""))
     rc = run_librelane(d, tag, ["-F", nxt, "-i", str(state), *skip])
     print(f"resume rc={rc}")
@@ -385,6 +431,31 @@ def latest_state(d: Path) -> dict:
         if st:
             return json.loads((st[-1] / "state_out.json").read_text())
     sys.exit(f"error: no finished step in {d}")
+
+
+def cmd_final(a) -> int:
+    """Write <last run>/final from the latest state with hard links (no extra disk) when LibreLane's own copy of the
+    views ran out of disk after the last step (p23a): final/<view>/<file> as LibreLane lays it out, plus
+    metrics.json."""
+    d = OUT / a.tag
+    run = pnr_runs(d)[-1]
+    st = latest_state(d)
+    fin = run / "final"
+    n = 0
+    for view, v in st.items():
+        if view == "metrics" or not v:
+            continue
+        for corner, p in (v.items() if isinstance(v, dict) else [(None, v)]):
+            for src in (p if isinstance(p, list) else [p]):
+                src = Path(src)
+                dst = fin / view / (corner or "") / src.name
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                dst.unlink(missing_ok=True)
+                os.link(src, dst)
+                n += 1
+    (fin / "metrics.json").write_text(json.dumps(st.get("metrics", {}), indent=2))
+    print(f"final {a.tag}: {n} files linked into {fin}")
+    return 0
 
 
 def cmd_sta(a) -> int:
@@ -494,8 +565,16 @@ def main(argv=None) -> int:
     p.add_argument("--io-frac", type=float, help="I/O budget of the SDC (G2D_IN_FRAC = G2D_OUT_FRAC), default 0.6")
     # 0.8 everywhere added 134 k hold buffers: detailed routing ran out of memory. 0.3 + 0.5 at the SRAM pins.
     p.add_argument("--hold-margin", type=float, default=0.3, help="post-CTS hold repair margin, ns")
-    p.add_argument("--macro-hold", type=float, default=0.5, help="extra hold uncertainty at SRAM clock pins, ns")
+    # p20e: 0.5 left the SRAM inputs at -0.34 ns after routing (the repair's wire estimate was ~0.65 ns optimistic)
+    p.add_argument("--macro-hold", type=float, default=1.3, help="extra hold uncertainty at SRAM clock pins, ns")
     p.add_argument("--setup-margin", type=float, default=2.0, help="post-CTS setup repair margin, ns")
+    p.add_argument("--no-post-grt", dest="post_grt", action="store_false",
+                   help="no design / timing repair after global routing (the v2.0 flow)")
+    p.add_argument("--grt-setup-margin", type=float, default=0.5, help="post-GRT setup repair margin, ns")
+    p.add_argument("--drt-threads", type=int, default=3, help="detailed-routing threads (memory: 3 fit in 15 GB)")
+    p.add_argument("--exclude-cell", action="append", default=None,
+                   help="cell place and route may not use (repeatable; default sg13g2_buf_1; --exclude-cell '' for none)")
+    p.add_argument("--all-steps", action="store_true", help="also run the memory-heavy steps in HEAVY_STEPS")
     r = sub.add_parser("report")
     r.add_argument("--tag", required=True)
     rs = sub.add_parser("resume")
@@ -503,8 +582,11 @@ def main(argv=None) -> int:
     rs.add_argument("--from-step", help="step id to start from (default: the first unfinished step)")
     rs.add_argument("--skip", action="append", help="step id to skip (repeatable), e.g. OpenROAD.STAMidPNR: the "
                     "mid-flow STA of this design peaks at 12.6 GB, at the container's limit")
+    rs.add_argument("--all-steps", action="store_true", help="also run the memory-heavy steps in HEAVY_STEPS")
     pr = sub.add_parser("prune")
     pr.add_argument("--tag", required=True)
+    fi = sub.add_parser("final", help="hard-link the latest state's views into <last run>/final (disk full at save)")
+    fi.add_argument("--tag", required=True)
     s2 = sub.add_parser("sta")
     s2.add_argument("--tag", required=True)
     s2.add_argument("--period", type=float, default=20.0)
@@ -515,7 +597,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     if not SRAM.is_dir():
         sys.exit(f"error: IHP SRAM library not found: {SRAM}")
-    return {"synth": cmd_synth, "pnr": cmd_pnr, "resume": cmd_resume, "prune": cmd_prune, "sta": cmd_sta, "report": cmd_report}[a.cmd](a)
+    return {"synth": cmd_synth, "pnr": cmd_pnr, "resume": cmd_resume, "prune": cmd_prune, "final": cmd_final, "sta": cmd_sta, "report": cmd_report}[a.cmd](a)
 
 
 if __name__ == "__main__":

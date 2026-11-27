@@ -35,10 +35,37 @@ repository: `fpga/scripts/setup_cheshire.sh` clones it at a pinned commit into `
 source <Vivado install>/2024.2/settings64.sh       # Vivado first: it puts its own python3 in PATH
 source scripts/env.sh                                # then the project tools (python3, verilator)
 make fpga-setup      # Cheshire checkout, patch, bender checkout, Cheshire hardware generation
-make fpga            # bitstream: build/fpga/impl/g2d_chs.genesys2.bit (+ reports); ~1-2 h
-make fpga-sw         # bare-metal test: build/fpga/sw/g2d_fpga_test.{board,sim}.elf + expected.txt
-make fpga-package    # build/fpga/g2d_board_pkg.tar.gz for the board machine
+make fpga FPGA_TRIM_MASK=6     # bitstream: build/fpga/impl_tm6/g2d_chs.genesys2.bit (+ reports); ~1-2 h
+make fpga-sw                   # bare-metal test: build/fpga/sw/g2d_fpga_test.{board,sim}.elf + expected.txt
+make fpga-package FPGA_TRIM_MASK=6   # build/fpga/g2d_board_pkg.tar.gz for the board machine
 ```
+
+Rasterizer bisection (used for Q-FPGA-10, resolved): `make fpga FPGA_RASTER=v12` (and `make fpga-package
+FPGA_RASTER=v12`) builds with the v1.2 rasterizer (`fpga/alt/raster_v12`, the last version whose paths were correct on the board; only the v1.8
+debug port `ram_coll_o` added, tied to 0) into `<impl dir>_r12`. It passes today's rasterizer unit bench bit-exact
+in simulation, so the board test and its expected output are unchanged.
+
+Timing: `make fpga` fails with `G2D_IMPL_ERROR timing constraints not met` when the routed design misses timing;
+the bitstream is kept for inspection only, and `make fpga-package` refuses it (`G2D_PACKAGE_ANY=1` overrides). The
+result that counts is `<impl dir>/timing_summary.impl.rpt` (design state "Physopt postRoute", after the post-route
+physical optimisation that runs before the bitstream); `impl_1/*_timing_summary_routed.rpt` is the earlier
+route_design report and can show a negative slack that phys_opt then repairs. Worst paths:
+`<impl dir>/timing_paths.impl.rpt`.
+
+RISC-V compiler: the software scripts (`fpga/scripts/rv_gcc.sh`) use the first `riscv64-unknown-elf-gcc` that
+links an RV64GC / LP64D program: `RV_GCC_BIN` if set, then PATH, then `~/tools/riscv64-elf/bin`. Vivado's
+`settings64.sh` also puts Xilinx Vitis on PATH, whose `riscv64-unknown-elf-gcc` is a 32-bit `riscv32-xilinx-elf`
+toolchain (link errors "ABI is incompatible ... elf32-littleriscv", 2026-11-19); it is skipped. Cheshire's software
+objects are rebuilt when the compiler changes (stamp `sw/.g2d_rv_gcc` in the Cheshire checkout): the objects of its
+`libcheshire.a` as its Makefile lists them (`CHS_SW_LIB_SRCS_O`, also printf and the LLC / AXI-RT / OpenTitan objects
+in the bender checkouts) and the built files under `sw/`. Objects of another GCC fail at the LTO link ("generated
+with LTO version 13.1 instead of the expected 13.0").
+
+`FPGA_TRIM_MASK=6` removes Cheshire's iDMA and bus-error units, which neither the test programs nor Linux use: the
+untrimmed Cheshire with every G2D unit needs 204 291 LUTs, 491 more than the XC7K325T has (2026-11-18, Vivado DRC
+UTLZ-1). Both units were already removed in the DOOM board builds (mask 7, which also removes USB; FPG-14); USB and
+I2C stay because Cheshire's Linux device tree uses them. Mask bits: 0 USB, 1 iDMA, 2 bus-error units, 3 I2C; the
+full trim (`FPGA_TRIM=1`) hangs on the board (Q-FPGA-9).
 
 Async build (v1.1): `make fpga FPGA_ASYNC=1` → `build/fpga/impl_async/g2d_chs_async.genesys2.bit`;
 `make fpga-sim-build FPGA_ASYNC=1` / `make fpga-sim FPGA_ASYNC=1 FPGA_ELF=...` simulate the same SoC with a 100 MHz G2D
@@ -58,8 +85,8 @@ generators, Digilent board files in `~/tools/src/vivado-boards`, OpenOCD 0.12 in
 
 ## 3. Run on the board (board machine)
 
-Needs: the unpacked `g2d_board_pkg.tar.gz`, `vivado` (only to program; any other programmer works with
-`--no-program`), `openocd` ≥ 0.12, `python3`. No GDB (2026-10-19): the package's own OpenOCD config
+Needs: the unpacked `g2d_board_pkg.tar.gz`, `vivado` (only with `--program`; any other programmer works
+instead), `openocd` ≥ 0.12, `python3`. No GDB (2026-10-19): the package's own OpenOCD config
 `openocd/openocd_g2d.tcl` (source `fpga/genesys2/openocd_g2d.tcl`: Cheshire's Genesys2 adapter / TAP values in the
 current OpenOCD syntax, GDB / telnet / Tcl ports off unless set) has `load_verified`, which loads the flat image
 `g2d_fpga_test.board.bin` in 256 KB chunks, checks each with a CRC computed by CVA6 (work area 0x80F0_0000, unused
@@ -68,21 +95,25 @@ of the ELF through port 3333).
 
 1. Switches: SW1..SW0 = `00` (boot mode 0, passive), SW5..SW2 not all `0` (fan), SW7 = `0` (test mode).
 2. Connect the JTAG / programming USB port and the UART USB port; power on.
-3. `tar xzf g2d_board_pkg.tar.gz && cd pkg && ./run_board.sh [--no-program] [--uart /dev/ttyUSBx] [--jtag-khz 4000]`
-   - programs `g2d_chs.genesys2.bit` (unless `--no-program`), stops a `hw_server` it started (it holds the cable),
+3. `tar xzf g2d_board_pkg.tar.gz && cd pkg && ./run_board.sh [--program] [--uart /dev/ttyUSBx] [--jtag-khz 4000]`
+   - programs `g2d_chs.genesys2.bit` only with `--program` (default since 2026-11-23: the FPGA already holds it;
+     `--no-program` is still accepted and does nothing), stops a `hw_server` it started (it holds the cable),
      refuses to start while another OpenOCD runs (`pkill -x openocd`), captures the UART at 115200 8N1;
    - OpenOCD: `load_verified`, `reg pc 0x80000000`, `resume`, `shutdown` (the hart keeps running);
    - stops at `G2D_TEST_END` (or `--timeout` seconds) and checks the log with `fpga_check.py` against
      `expected.txt` (the same scripts on the golden-model software backend).
 4. Send back `results.zip` (the `results/` directory: `uart.log`, `check.md`, `openocd.log`, `run.txt`, `env.txt`;
    `gdb.log` with `--gdb`).
-5. Async build (v1.1): power-cycle the board, then `./run_board.sh --async [--uart ...]`; send back
+5. Async build (v1.1): power-cycle the board, then `./run_board.sh --async --program [--uart ...]`; send back
    `results_async.zip` too. Same program and expected output; only the busy-cycle counts differ (core cycles at 100 MHz).
 
-If the UART stays silent: reset the board (CPU reset button) and re-run with `--no-program` (Cheshire docs: resetting
+If the UART stays silent: reset the board (CPU reset button) and re-run without `--program` (Cheshire docs: resetting
 during a debug session is not supported). If OpenOCD cannot find the adapter, check `ls /dev/bus/usb` permissions
 (Digilent / FTDI udev rules) and that no `hw_server` or other OpenOCD holds it. If chunks keep failing the CRC
 (`openocd.log`), lower the JTAG clock (`--jtag-khz 2000`).
+
+The DOOM package (`make doom-package`, `./run_doom.sh [--program] [--uart ...]`) works the same way: it programs its
+`*_doom` bitstream only with `--program`.
 
 Manual fallback (same steps by hand, in `pkg/`):
 
@@ -142,6 +173,8 @@ backend's, `IRQ_TEST ... ok=1`, `G2D_TEST_END fails=0`. `busy` gives the GPU cyc
 | FPG-15 axi_vga fork (2026-11-05 / 06) | `fpga/cheshire/axi_vga_g2d` (Cheshire's axi_vga v0.1.3, SHL-0.51, changes marked "G2D") replaces Cheshire's copy in `build_fpga.sh` and `socsim.py`: (1) per-frame re-sync at vsync (HOLD new bursts → DRAIN the fetcher → RUN from START_ADDR), (2) prefetch: a burst is requested whenever the buffer has room for a whole burst, burst capped at BufferDepth / 4 (64 beats with the 256-beat buffer; the SD image's BURST_LEN 255 is capped in hardware). Bench `dv/tests/test_axi_vga.py` 8 / 8. Board: slide gone after (1); after (2) occasional one-frame blinks remain, playable, fewer with a smaller DOOM screen (Q-FPGA-11). Best bitstream (tm7, FEATURES = 0, chs_ps2, fork): WNS +0.062 / WHS +0.050 ns, 166 794 LUT (81.8 %), 49 334 slices (96.8 %), 133 DSP, archived `build/archive/doom_tm7_prefetch_f0_2026-11-06.tar.gz` (bitstream, reports, SD image). Build: `G2D_FPGA_TRIM_MASK=7 G2D_FPGA_FEATURES=000000 make fpga FPGA_DOOM=1` (~2 h on a loaded server) |
 | FPG-16 v1.8 board-proven (2026-11-11 / 12, SoC sim) | Simulators rebuilt with the v1.8 RTL (debug registers `DBG_STATUS.RAM_COLL` / `WR_SIG`, axi_vga fork with real bursts and a 1023-beat block-RAM buffer, Cheshire patch parameter `LlcCachedRegionEnd`, testbench DRAM refresh / jitter stage `tb_dram_stall.sv`). (1) All 11 scene kinds (`scripts/socsim_sweep.py --delays 0 --ddr`, `build/fpga/socsim_v18`): bit-exact, `coll=00` in every scene, `fails=0`. (2) The same with the LLC switched to cache mode on the DOOM build (`G2D_LLC_CACHE=1 ... --ps2`, cached region [0x8000_0000, 0x8100_0000), G2D pool at 0x8100_0000 outside it; `build/fpga/socsim_v18_llc`): 11 / 11 bit-exact, `coll=00`, every `WR_SIG` equal to (1). (3) LVGL widgets frame + VGA (`build/fpga/socsim/run_v18vga2`): CRC 73fa47bc, IRQ ok, VGA pin capture bit-exact with **stream offset 0** (FPG-07: 4 pixels with Cheshire's axi_vga). Scene `vectors_0` needs 1.79 s SoC time (~2.4 h wall): the CPU builds round-cap discs under a perspective matrix (FEATURES_LATER D-5), not a hang. Board run: by the user |
 | FPG-17 Cheshire on the G2D AXI4 adapter (v1.9, 2026-11-12, SoC sim) | `g2d_cheshire.sv`: the PULP `axi_to_axi_lite` + `axi_lite_dw_converter` pair replaced by `g2d_top_axi` (the G2D `g2d_axi2axil`, 64-bit AXI4 slave, bursts split into 32-bit accesses) behind PULP `axi_atop_filter`. SoC sim with the DRAM refresh / jitter stage (`--ddr`): clears, blits, paths, patterns `TB_RESULT PASS`, fpga_check PASS, `coll=00`, write signatures equal to `fpga/ref/wsig_k1_seed1.txt` (908b6a60, 30baed2f, 8cd500d3, 466315f3); busy cycles within 14 cycles of v1.8 (CSR access timing). `ID` / `HWCFG` read through the adapter. Out: `build/fpga/socsim_v19`. Bitstream and board: by the user (area / timing of the adapter not measured here) |
+| FPG-18 Q-FPGA-10 fix on the board (2026-11-23, user; `FPGA_TRIM_MASK=6`, WNS +0.029 ns) | **PASS**: all 22 scenes (fills, blits, paths, patterns, strokes, vectors, radial, image paths, mask layers, colour unit), the LVGL frame, the VGA frame buffer and the interrupt bit-exact against the golden model. Cause of the earlier path failures: Vivado 2024.2 built the rasterizer's state-buffer read enable inverted (OPEN_QUESTIONS Q-FPGA-10, Resolved). Repeat sweep of the same run (5 passes): `paths_1` wrong (8e903af1) in every repeat pass, caused by the test program (`vgl_scene` kept the gradient paint colour across scripts), not by G2D; fixed in v2.2 and proven on the live RTL (`test_scene_sequence_on_rtl`); a board re-run of the fixed program is still to do (docs/v2.3 D-09). |
+| FPG-19 feature showcase (2026-11-23, user) | Check frames of all 5 pages bit-exact against the golden model; 6.0-8.8 fps with full-frame redraw, GPU busy 11-20 %, about 200 draws and 1.1 Mpx per frame: limited by the 50 MHz CVA6 (LVGL redraw, path geometry in the driver), not by G2D; partial redraw added afterwards (docs/SHOWCASE.md) |
 
 Findings in the async build (v1.1): (1) XDC files do not accept `foreach`, so the CDC constraints are an unmanaged
 Tcl constraint file that stops with an error if a FIFO is not found (instance names carry the generate block,
@@ -155,3 +188,79 @@ Findings while bringing the SoC simulation up (all fixed in the scripts / test p
 `clint_get_core_freq` measures 49.995 MHz, and Cheshire's `uart_init` truncates the divisor (the test program
 rounds the frequency to 100 kHz); the APB UART does not run with divisor 1; CVA6's Verilator mock tracer writes
 every instruction to `trace_hart_0.dasm` (sent to /dev/null by `socsim.py`).
+
+## 6. Linux image (`make linux-image`)
+
+An SD-card image that boots Cheshire's Linux on the Genesys2 with the G2D kernel driver and a self-test. Built on
+the development machine after `make fpga-setup`; the bitstream is the normal one (`make fpga`).
+
+```sh
+source scripts/env.sh
+make linux-image        # first run: 1-2 h (buildroot toolchain, root file system, kernel); later runs are shorter
+```
+
+What it does (`fpga/scripts/build_linux.sh`, steps `sdk kernel module app rootfs sd`, selectable with
+`G2D_LINUX_STEPS`):
+
+| Step | Result |
+|---|---|
+| sdk | Cheshire's `sw/deps/cva6-sdk` submodule (pinned by Cheshire) with buildroot, U-Boot, OpenSBI; buildroot toolchain; buildroot set to add the overlay `build/linux/image/overlay` after cva6-sdk's own, `BR2_JLEVEL = JOBS` |
+| kernel | Linux v5.10.7 with the cva6-sdk patches and configuration (buildroot `linux`) |
+| module | `g2d.ko` against that kernel tree (`scripts/build_kmod.py`: W=1, every imported symbol exported) |
+| app | `g2d_linux_test`: `sw/tests/linux/test_linux_hal.c` (the host test of the Linux HAL) on the real `/dev/g2d`, with the vg_lite driver, built with the buildroot toolchain (C99, `-ffp-contract=off` as on the host) |
+| rootfs | overlay: `/root/g2d/{g2d.ko, g2d_linux_test, expected.txt}`, `/usr/bin/g2d-selftest`, `/etc/init.d/S99g2d` (`fpga/linux/rootfs/`); `expected.txt` = the CRCs of the same drawing sequence on the golden model (`seq_ref 3 3`); cva6-sdk `make images` (`fw_payload.bin` = OpenSBI + U-Boot, `uImage` = kernel + initramfs) |
+| sd | Cheshire's zero-stage loader `zsl.rom.bin`; device tree = `cheshire.genesys2.dts` + `sw/linux/dts/g2d-cheshire.dtsi`; `g2d_linux_sd.img` (16 MB) |
+
+Output in `build/linux/image/`: `g2d_linux_sd.img`, and its parts (`zsl.rom.bin`, `cheshire.genesys2-g2d.dtb`,
+`fw_payload.bin`, `uImage`, `expected.txt`).
+
+SD-card layout: Cheshire's (`sw/sw.mk`, `linux.%.gpt.bin`): zero-stage loader at sector 64, device tree at 128,
+firmware at 2048, kernel at 8192, with one difference: the kernel partition is 10 MB (sectors 8192..28671), the
+amount U-Boot's boot command reads (`mmc read 90000000 2000 5000`), instead of Cheshire's 8 MB. The script refuses
+a part larger than its partition.
+
+Device tree: Cheshire's `cheshire.dtsi` declares `riscv,ndev = <51>`, fewer interrupt sources than its PLIC has.
+Linux 5.10 sizes the PLIC interrupt domain from `ndev` (`irq-sifive-plic.c`: `irq_domain_add_linear(node,
+nr_irqs + 1, ...)`), so the G2D's source 58 could not be mapped; `g2d-cheshire.dtsi` sets `riscv,ndev = <58>`
+(the patched PLIC has 59 sources, IDs 0..58).
+
+On the board:
+1. Write the image: `sudo dd if=g2d_linux_sd.img of=/dev/sdX bs=1M conv=fsync` (`sudo sgdisk -e /dev/sdX` moves
+   the backup partition table to the end of a larger card).
+2. Switches: SW1..SW0 = `01` (boot mode 1, SD card), SW7 = `0`. UART 115200 8N1.
+3. Program the bitstream and reset. The console shows the zero-stage loader, OpenSBI, U-Boot and Linux; at the end
+   of the boot `S99g2d` runs the self-test once and prints `G2D_LINUX_TEST PASS` (or `FAIL ...`), then
+   `G2D_LINUX_TEST_END`. Run it again any time with `g2d-selftest`.
+
+The self-test loads `g2d.ko`, prints the driver's kernel messages and its interrupt line, and runs
+`g2d_linux_test <crc0> <crc1> <crc2>`: second open refused (`EBUSY`), writes to the address-window registers refused
+(`EPERM`), `mem_cpu` outside the pool refused, three drawing sequences one after the other and then in three threads
+at once, each compared with the golden model's CRC.
+
+Host packages: buildroot's (cva6-sdk README: autoconf, automake, bison, flex, texinfo, gperf, libtool, patchutils,
+bc, zlib, expat, device-tree-compiler, ...; buildroot also needs rsync, cpio, unzip), `sgdisk`, and a bare-metal
+RISC-V GCC with `peakrdl` on PATH for the zero-stage loader (as for `make fpga-sw`). Cheshire's `zsl.c` builds with
+the xPack GCC 13.2.0-2 (checked 2026-11-18); the SiFive GCC 13.2 rejects it (`mk_doom_sd.sh` note), so point
+`RV_GCC_BIN` at the xPack GCC if the step fails. The kernel is fetched from git.kernel.org (buildroot
+configuration of cva6-sdk); `G2D_LINUX_REPO=<git URL>` uses a mirror with the same tag.
+
+Status (2026-11-18): every step except the buildroot builds (`sdk`, `kernel`, `rootfs`'s `make images`) was run in
+the development container: `g2d.ko` against the prepared v5.10.7 tree, `g2d_linux_test` with a riscv64 Linux GCC,
+overlay, zero-stage loader, device tree and image (`scripts/tests/test_linux_image.py` with a stub cva6-sdk). The
+buildroot builds and the boot on the board are open (OPEN_QUESTIONS Q-LNX-5).
+
+## 7. Feature showcase (`make showcase-sw`, `make showcase-package`)
+
+A live demo of the IP's features on the VGA monitor (docs/SHOWCASE.md): five pages (paths and gradients, blits and
+2.5D, blending and effects, pixel formats, the cooling-loop panel) cycling every 8 s, drawn by LVGL and the VGLite
+API on G2D, bare metal on Cheshire. It runs on the standard board bitstream (`FPGA_TRIM_MASK=6`, VGA kept).
+
+Build (development machine): `make lvgl` (the host build renders the reference check frames), then
+`make showcase-sw` (build/fpga/showcase: `showcase.{board,sim}.elf` and `.bin`, `expected.txt`) and
+`make showcase-package` (build/fpga/showcase_pkg.tar.gz: bitstream, program, expected CRCs, `run_showcase.sh`).
+
+Run (board machine): `tar xzf showcase_pkg.tar.gz && cd showcase_pkg && ./run_showcase.sh [--program] [--uart
+/dev/ttyUSBx]`. The script loads the program with OpenOCD, compares the five check frames' CRCs on the UART with
+the golden model's (bit-exact, PASS / FAIL per page, `results_showcase/`), then opens a terminal: `n` / `p` next /
+previous page, space pause, `s` statistics. The status strip and the UART (`SHOWCASE_STATS`) show frame rate, GPU
+busy share, draws and pixels per frame from G2D's performance counters.

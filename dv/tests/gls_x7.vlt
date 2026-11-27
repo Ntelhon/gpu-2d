@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: Apache-2.0
+// Lint waivers for the Yosys xc7 netlist and Yosys' Xilinx primitive models, used by dv/tests/test_gls_x7.py.
+// Generated logic and third-party simulation models are not held to the RTL's -Wall rules.
+`verilator_config
+lint_off -file "*/build/fpga/yosys_x7/*"
+lint_off -file "*/share/yosys/xilinx/*"

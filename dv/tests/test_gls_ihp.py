@@ -8,8 +8,8 @@ off by STA, not here. The bench runs in black-box mode (g2d_env: no white-box cr
 
 Defect 0 of the v2.0 reference layout (docs/ASIC.md): sv2v 0.0.13.1 converted the index `na_q[~cur_q]` of
 `g2d_raster` wrongly, so that netlist lost the path draws. Fixed in the RTL in v2.1 (`nxt_par`, checked without the
-PDK by dv/tests/test_sv2v_equiv.py and here by `test_sv2v_equiv`); `test_gls_sys` stays an expected failure on the
-p20e netlist, which predates the fix, until a new layout is routed.
+PDK by dv/tests/test_sv2v_equiv.py and here by `test_sv2v_equiv`); `test_gls_sys` is an expected failure on the
+p20e netlist only, which predates the fix; it passes on the v2.3 layout p23a (synthesized and routed netlists).
 
 Netlist: G2D_GLS_NETLIST, default the newest build/asic/ihp/*/runs/pnr*/final/nl/g2d_top.nl.v. Opt-in (G2D_GLS=1 or
 G2D_GLS_NETLIST, as `make asic-gls` does): the netlist build takes long, and the ASIC flow is not part of `make test`.
@@ -73,7 +73,7 @@ def test_gls_top():
     runner.run("g2d_top_tb", "test_top", testcase=[x for x in TESTS if x != "mem_qos_system"], **common)
 
 
-@pytest.mark.xfail(strict=os.environ.get("G2D_GLS_NETLIST", "").find("p20e") >= 0, reason=SV2V_BUG)
+@pytest.mark.xfail("p20e" in str(netlist() or ""), strict=True, reason=SV2V_BUG)
 def test_gls_sys():
     """Routed netlist: random system streams with path draws."""
     runner, common = _gls_setup()

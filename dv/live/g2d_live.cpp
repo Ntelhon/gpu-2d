@@ -14,7 +14,7 @@
 //
 // Environment: G2D_LIVE_SEED (random profile and timing), G2D_LIVE_PROFILE = ideal | random (default) |
 // latN (ideal handshakes, every response exactly N cycles late), G2D_LIVE_STATS=<file> (cycles, beats,
-// kicks at close), G2D_MODEL_ARENA_MB, G2D_MODEL_IDENTITY.
+// kicks at close), G2D_MODEL_ARENA_MB, G2D_MODEL_IDENTITY, G2D_LIVE_KEEP=1 (one GPU instance for the whole run).
 #include <malloc.h>
 
 #include <cstdint>
@@ -484,6 +484,9 @@ extern "C" const g2d_hal_t* g2d_hal_open(void) {
 
 extern "C" void g2d_hal_close(const g2d_hal_t*) {
   if (!g) return;
+  // G2D_LIVE_KEEP=1: the GPU and its memory outlive vg_lite_close, as on the board, where one bitstream runs scene
+  // after scene (vgl_multi_live, Q-FPGA-10 sweep); the next vg_lite_init gets the same instance back
+  if (const char* k = std::getenv("G2D_LIVE_KEEP"); k && k[0] == '1') return;
   for (int i = 0; i < 64 && !(g->rq.empty() && g->aw.empty() && g->wq.empty() && g->bq.empty()); ++i) cycle();
   if (g->stats) {
     std::fprintf(g->stats, "cycles %llu\nrd_beats %llu\nwr_beats %llu\nkicks %llu\n", (unsigned long long)g->cyc,

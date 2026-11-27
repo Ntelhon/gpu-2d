@@ -20,7 +20,7 @@ cp "$BIT" "$SW/doom.board.elf" "$SW/doom_wad.bin" "$PKG/"
 cp "$ROOT/fpga/scripts/run_doom.sh" "$ROOT/fpga/scripts/doom_term.py" "$ROOT/fpga/genesys2/program.tcl" "$PKG/"
 cp "$ROOT/fpga/genesys2/openocd_g2d.tcl" "$PKG/openocd/"
 [ -f "$ROOT/build/ext/freedoom/COPYING.txt" ] && cp "$ROOT/build/ext/freedoom/COPYING.txt" "$PKG/FREEDOOM_COPYING.txt"
-OBJCOPY=${OBJCOPY:-riscv64-unknown-elf-objcopy}
+if [ -z "${OBJCOPY:-}" ]; then . "$(dirname "$0")/rv_gcc.sh"; OBJCOPY=$RV_GCC_BIN/riscv64-unknown-elf-objcopy; fi
 command -v "$OBJCOPY" >/dev/null || { echo "package_doom: $OBJCOPY not in PATH (source scripts/env.sh)" >&2; exit 1; }
 "$OBJCOPY" -O binary "$PKG/doom.board.elf" "$PKG/doom.board.bin"
 python3 - "$PKG/doom.board.elf" "$PKG/doom.board.bin" <<'PY'

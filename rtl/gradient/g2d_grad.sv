@@ -10,6 +10,9 @@
 //   spread of i: PAD: clamp(i, 0, 255); REPEAT: i & 255; REFLECT: k = i & 511, i = k < 256 ? k : 511 - k;
 //   FILL (v1.4, Q-API-6): fill = i outside [0, 255] (the paint colour is used), otherwise as PAD
 //
+// v2.3 (ASIC timing, docs/ASIC.md): an input register (stage SI) in front of the products, so the walker's pixel
+// x / y arithmetic and the multipliers are in different clocks; both paths are one stage longer (3 and RL + 1).
+//
 // The path is chosen per draw (cfg_radial_i is static while g2d_pix holds a draw, and the pipeline is empty
 // between draws), so the two valid chains never hold pixels at the same time and output order is kept.
 
@@ -50,16 +53,30 @@ module g2d_grad (
   assign en          = ~out_valid_o | out_ready_i;
   assign in_ready_o  = en;
 
+  // SI (v2.3): input register
+  logic        vi_q;
+  logic [13:0] xi_q, yi_q;
+
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
+      vi_q <= 1'b0;
       vs_q <= '0;
       vl_q <= '0;
     end else if (clr_i) begin
+      vi_q <= 1'b0;
       vs_q <= '0;
       vl_q <= '0;
     end else if (en) begin
-      vs_q <= {vs_q[0], in_valid_i & ~cfg_radial_i};
-      vl_q <= {vl_q[RL-2:0], in_valid_i & cfg_radial_i};
+      vi_q <= in_valid_i;
+      vs_q <= {vs_q[0], vi_q & ~cfg_radial_i};
+      vl_q <= {vl_q[RL-2:0], vi_q & cfg_radial_i};
+    end
+  end
+
+  always_ff @(posedge clk_i) begin
+    if (en) begin
+      xi_q <= in_x_i;
+      yi_q <= in_y_i;
     end
   end
 
@@ -82,8 +99,8 @@ module g2d_grad (
   logic signed [47:0] px_q, qy_q, upx_q, uqy_q, vpx_q, vqy_q;
   logic [13:0]        x0_q, y0_q;
   logic signed [15:0] xh, yh;
-  assign xh = $signed({1'b0, in_x_i, 1'b1});
-  assign yh = $signed({1'b0, in_y_i, 1'b1});
+  assign xh = $signed({1'b0, xi_q, 1'b1});
+  assign yh = $signed({1'b0, yi_q, 1'b1});
   always_ff @(posedge clk_i) begin
     if (en) begin
       px_q  <= 48'($signed(cfg_p_i) * xh);
@@ -92,8 +109,8 @@ module g2d_grad (
       uqy_q <= 48'($signed(cfg_uq_i) * yh);
       vpx_q <= 48'($signed(cfg_vp_i) * xh);
       vqy_q <= 48'($signed(cfg_vq_i) * yh);
-      x0_q  <= in_x_i;
-      y0_q  <= in_y_i;
+      x0_q  <= xi_q;
+      y0_q  <= yi_q;
     end
   end
 

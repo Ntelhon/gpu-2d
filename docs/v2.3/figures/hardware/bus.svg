@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 369" width="860" height="369" role="img" aria-labelledby="bus-title bus-desc">
+<title id="bus-title">AXI4-Lite write with independently accepted W and AW</title>
+<desc id="bus-desc">W accepted before AW and BVALID held after the completed CSR write.</desc>
+<defs>
+<marker id="end" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#486474"/></marker>
+<marker id="start" viewBox="0 0 8 8" refX="0" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M8,0 L0,4 L8,8 Z" fill="#486474"/></marker>
+</defs>
+<style>
+text {font-family:"DejaVu Sans",sans-serif; font-size:14px; fill:#132d3d}
+.heading {font-size:15px;font-weight:700}
+.mono {font-family:"DejaVu Sans Mono",monospace;font-size:13px;fill:#486474}
+.eyebrow {font-size:13px; fill:#486474; font-weight:700; letter-spacing:1px}
+.muted {font-size:13px; fill:#486474}
+.label {font-size:13px; fill:#486474}
+</style>
+<rect width="860" height="369" fill="#ffffff"/>
+<path d="M253,47 L253,306" fill="none" stroke="#a6bccc" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M331,47 L331,306" fill="none" stroke="#a6bccc" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M409,47 L409,306" fill="none" stroke="#a6bccc" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M487,47 L487,306" fill="none" stroke="#a6bccc" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M565,47 L565,306" fill="none" stroke="#a6bccc" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M643,47 L643,306" fill="none" stroke="#a6bccc" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M721,47 L721,306" fill="none" stroke="#a6bccc" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M799,47 L799,306" fill="none" stroke="#a6bccc" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M253,75 L325,75 Q331,75 331,69 L331,62 Q331,56 337,56 L403,56 Q409,56 409,62 L409,69 Q409,75 415,75 L799,75" fill="none" stroke="#132d3d" stroke-width="1.5"/>
+<path d="M253,91 L403,91 Q409,91 409,97 L409,104 Q409,110 415,110 L637,110 Q643,110 643,104 L643,97 Q643,91 649,91 L799,91" fill="none" stroke="#132d3d" stroke-width="1.5"/>
+<path d="M253,145 L481,145 Q487,145 487,139 L487,132 Q487,126 493,126 L559,126 Q565,126 565,132 L565,139 Q565,145 571,145 L799,145" fill="none" stroke="#132d3d" stroke-width="1.5"/>
+<path d="M253,161 L559,161 Q565,161 565,167 L565,174 Q565,180 571,180 L637,180 Q643,180 643,174 L643,167 Q643,161 649,161 L799,161" fill="none" stroke="#132d3d" stroke-width="1.5"/>
+<path d="M253,215 L559,215 Q565,215 565,209 L565,202 Q565,196 571,196 L637,196 Q643,196 643,202 L643,209 Q643,215 649,215 L799,215" fill="none" stroke="#132d3d" stroke-width="1.5"/>
+<path d="M253,250 L637,250 Q643,250 643,244 L643,237 Q643,231 649,231 L799,231" fill="none" stroke="#132d3d" stroke-width="1.5"/>
+<path d="M253,285 L715,285 Q721,285 721,279 L721,272 Q721,266 727,266 L799,266" fill="none" stroke="#132d3d" stroke-width="1.5"/>
+<text x="16" y="69" text-anchor="start" class="mono">WVALID</text>
+<text x="16" y="104" text-anchor="start" class="mono">WREADY</text>
+<text x="16" y="139" text-anchor="start" class="mono">AWVALID</text>
+<text x="16" y="174" text-anchor="start" class="mono">AWREADY</text>
+<text x="16" y="209" text-anchor="start" class="mono">CSR write request</text>
+<text x="16" y="244" text-anchor="start" class="mono">BVALID</text>
+<text x="16" y="279" text-anchor="start" class="mono">BREADY</text>
+<text x="409" y="35" text-anchor="middle" class="label">W taken</text>
+<text x="565" y="35" text-anchor="middle" class="label">AW taken</text>
+<text x="643" y="35" text-anchor="middle" class="label">B starts</text>
+<text x="799" y="35" text-anchor="middle" class="label">B taken</text>
+<text x="16" y="340" text-anchor="start" class="muted">Native synchronous path with an idle adapter. CSR decode result is sampled for the response.</text>
+</svg>

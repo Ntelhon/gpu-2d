@@ -7,6 +7,7 @@ interleaving). The outputs must be identical byte for byte:
   * test_driver (the driver unit test, its own checks);
   * vgl_scene scripts of test_scenes.py (clears, blits, paths and gradients, patterns): every return code and
     every buffer;
+  * a sequence of those scripts on one GPU instance in one program, as on the board (vgl_multi_live);
   * LVGL frames (widgets, 320x240) from lvgl_demo_live32 vs lvgl_demo_vg32.
 Both RTL configurations (dw64, dw128). Skipped when the live backend is not built.
 """
@@ -16,6 +17,7 @@ from __future__ import annotations
 import os
 import random
 import subprocess
+import zlib
 from pathlib import Path
 
 import pytest
@@ -74,6 +76,45 @@ def test_scenes_on_rtl(tmp_path, cfg, kind):
             assert sw[1][i] == rtl[1][i], f"{kind} scene {k}: buffer {i} differs between the software and RTL backends"
 
 
+def fpga_scene(kind, k, seed=1):
+    """Scene k of a kind as scripts/fpga_scenes.py generates the board's scene set (seed 1 = the board ELF)."""
+    rng = random.Random(seed * 1000 + list(GENS).index(kind))
+    for _ in range(k):
+        GENS[kind](rng)
+    return GENS[kind](rng)
+
+
+@pytest.mark.parametrize("cfg", CFGS)
+def test_scene_sequence_on_rtl(tmp_path, cfg):
+    """Scripts one after another on one GPU instance and one vgl_scene program (vgl_multi_live, G2D_LIVE_KEEP=1),
+    as the bare-metal FPGA test runs them; each buffer must match a separate software-backend run. Regression of
+    the board sweep failure: radial_0 left its gpaint in vgl_scene and changed the radial draws of paths_1."""
+    exe = LIVE / f"vgl_multi_live_{cfg}"
+    if not exe.exists():
+        pytest.skip("rebuild the live backend: make live")
+    seq = [("radial", 0), ("radial", 1), ("paths", 0), ("paths", 1), ("radial", 0), ("paths", 1)]
+    files, exp = [], []
+    for n, (kind, k) in enumerate(seq):
+        sc = fpga_scene(kind, k)
+        _, bufs = run_script(ts.BIN, sc.lines, sc.bufs, tmp_path / f"sw{n}", dict(os.environ))
+        exp.append([f"crc {i} {zlib.crc32(bufs[i]):08x}" for i in sc.bufs])
+        f = tmp_path / f"s{n}.txt"
+        f.write_text("\n".join(sc.lines + ["finish"] + [f"dump {i} -" for i in sc.bufs]) + "\n")
+        files.append(str(f))
+    p = subprocess.run([str(exe)] + files, capture_output=True, text=True,
+                       env={**live_env(SEED * 13), "G2D_LIVE_KEEP": "1", "G2D_MODEL_ARENA_MB": "16"}, timeout=3600)
+    assert p.returncode == 0, p.stdout[-2000:] + p.stderr[-2000:]
+    got, cur = [], None
+    for ln in p.stdout.splitlines():
+        if ln.startswith("SCENE "):
+            cur = []
+            got.append(cur)
+        elif ln.startswith("crc "):
+            cur.append(ln)
+    for n, (kind, k) in enumerate(seq):
+        assert got[n] == exp[n], f"step {n} ({kind}_{k}): {got[n]} on RTL after the earlier scripts, {exp[n]} alone"
+
+
 @pytest.mark.parametrize("cfg", CFGS)
 def test_lvgl_frames_on_rtl(tmp_path, cfg):
     exe = LIVE / f"lvgl_demo_live32_{cfg}"
@@ -90,3 +131,24 @@ def test_lvgl_frames_on_rtl(tmp_path, cfg):
             assert p.returncode == 0, p.stdout[-2000:] + p.stderr[-2000:]
             out[name] = (Path(f"{prefix}_{frames:04d}.raw")).read_bytes()
         assert out["sw"] == out["rtl"], f"{demo} frame {frames}: RTL frame differs from the software backend"
+
+
+@pytest.mark.parametrize("cfg", CFGS)
+def test_showcase_on_rtl(tmp_path, cfg):
+    """The G2D feature showcase (docs/SHOWCASE.md, RGB565 as on the board) on the live RTL: two frames of every page
+    byte-identical to the golden-model build (lvgl_demo_vg16); the program ends with exit code 3 on a VGLite
+    error."""
+    exe = LIVE / f"lvgl_demo_live16_{cfg}"
+    ref = LVGL / "lvgl_demo_vg16"
+    if not (exe.exists() and ref.exists()):
+        pytest.skip("showcase not built (make lvgl, make live)")
+    pages = range(5) if FULL else (0, 1, 2, 3)
+    for page in pages:
+        out = {}
+        for name, prog, env in (("sw", ref, dict(os.environ)), ("rtl", exe, live_env(SEED * 11 + page))):
+            prefix = tmp_path / f"p{page}_{name}"
+            p = subprocess.run([str(prog), "showcase", "640", "480", "2", str(prefix), "1"], capture_output=True,
+                               text=True, env={**env, "G2D_SHOWCASE_PAGE": str(page)}, timeout=7200)
+            assert p.returncode == 0, p.stdout[-2000:] + p.stderr[-2000:]
+            out[name] = [Path(f"{prefix}_{f:04d}.raw").read_bytes() for f in (1, 2)]
+        assert out["sw"] == out["rtl"], f"showcase page {page}: RTL frames differ from the software backend"

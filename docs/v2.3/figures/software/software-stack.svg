@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 460" width="840" height="460" role="img" aria-labelledby="title description">
+<title id="title">Software stack</title>
+<desc id="description">From application and public API through one link-selected device HAL.</desc>
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="7" refX="7" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#486474"/></marker>
+<marker id="highlight" markerWidth="8" markerHeight="7" refX="7" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#137181"/></marker>
+</defs>
+<rect x="0" y="0" width="840" height="460" fill="#ffffff"/>
+<path d="M420,64 V82" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<path d="M420,128 V146" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<path d="M420,192 V210" fill="none" stroke="#137181" stroke-width="1.65" marker-end="url(#highlight)"/>
+<path d="M386,258 V266 Q386,274 378,274 H124 Q116,274 116,282 V300" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<path d="M407,258 V277 Q407,285 399,285 H323 Q315,285 315,293 V300" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<path d="M433,258 V277 Q433,285 441,285 H507 Q515,285 515,293 V300" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<path d="M454,258 V266 Q454,274 462,274 H708 Q716,274 716,282 V300" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<path d="M515,356 V404" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<path d="M716,356 V371 Q716,379 708,379 H571 Q563,379 563,387 V404" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<rect x="245" y="18" width="350" height="46" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="420.0" y="46.0" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">Application or LVGL</text>
+<rect x="245" y="82" width="350" height="46" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="420.0" y="110.0" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">Public VG-Lite API · G2D extensions</text>
+<rect x="245" y="146" width="350" height="46" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="420.0" y="174.0" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">C driver and geometry helpers</text>
+<rect x="245" y="210" width="350" height="48" rx="6" fill="#eaf4f7" stroke="#137181" stroke-width="1.5"/>
+<text x="420.0" y="239.0" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">HAL contract · one device backend</text>
+<rect x="24" y="300" width="184" height="56" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="116.0" y="322" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">Model HAL</text>
+<text x="116.0" y="344" text-anchor="middle" font-family="DejaVu Sans" font-size="13" font-weight="400" fill="#486474">C++ reference model</text>
+<rect x="223" y="300" width="184" height="56" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="315.0" y="322" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">Live RTL HAL</text>
+<text x="315.0" y="344" text-anchor="middle" font-family="DejaVu Sans" font-size="13" font-weight="400" fill="#486474">Verilated GPU</text>
+<rect x="423" y="300" width="184" height="56" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="515.0" y="322" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">Bare-metal HAL</text>
+<text x="515.0" y="344" text-anchor="middle" font-family="DejaVu Sans" font-size="13" font-weight="400" fill="#486474">Volatile MMIO and pool</text>
+<rect x="624" y="300" width="184" height="56" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="716.0" y="322" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">Linux HAL</text>
+<text x="716.0" y="344" text-anchor="middle" font-family="DejaVu Sans Mono" font-size="13" font-weight="400" fill="#486474">/dev/g2d + kernel</text>
+<rect x="439" y="404" width="176" height="42" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="527.0" y="430.0" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">Physical GPU</text>
+<text x="23" y="438" text-anchor="start" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">FreeRTOS adds locks and waits over a backend.</text>
+</svg>

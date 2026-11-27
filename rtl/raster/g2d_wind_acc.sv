@@ -41,6 +41,13 @@ module g2d_wind_acc (
   output logic             ram_coll_o
 );
 
+  // x selects buffer b (0 / 1). An integer comparison instead of `x == 1'(b)`: Vivado 2024.2 inverted that
+  // comparison with a size-cast loop index in g2d_raster (Q-FPGA-10); the same form is not used here either.
+  function automatic logic is_buf(logic x, int b);
+    return (b == 0) ? !x : x;
+  endfunction
+
+
   typedef enum logic [1:0] {B_FREE, B_FILL, B_WAIT, B_SWEEP} bstate_e;
 
   // ---------------------------------------------------------------- per-buffer state
@@ -92,7 +99,7 @@ module g2d_wind_acc (
         if (init_q) begin
           we[b][j]    = 1'b1;
           waddr[b][j] = ix_q;
-        end else if (sw_act_q && sw_buf_q == 1'(b)) begin
+        end else if (sw_act_q && is_buf(sw_buf_q, b)) begin
           // sweep: read column sx, clear the column read the cycle before
           re[b][j]    = sw_issue;
           raddr[b][j] = sx_q[7:0];
@@ -100,12 +107,12 @@ module g2d_wind_acc (
           waddr[b][j] = s1_x_q;
         end
         // events (never into the buffer being swept or cleared)
-        if (ev_valid_i[j] && ev_buf_i == 1'(b) &&
-            !(e1_v_q[j] && e1_buf_q[j] == 1'(b) && e1_col_q[j] == ev_col_i[j])) begin
+        if (ev_valid_i[j] && is_buf(ev_buf_i, b) &&
+            !(e1_v_q[j] && is_buf(e1_buf_q[j], b) && e1_col_q[j] == ev_col_i[j])) begin
           re[b][j]    = 1'b1;
           raddr[b][j] = ev_col_i[j];
         end
-        if (e1_v_q[j] && e1_buf_q[j] == 1'(b)) begin
+        if (e1_v_q[j] && is_buf(e1_buf_q[j], b)) begin
           we[b][j]    = 1'b1;
           waddr[b][j] = e1_col_q[j];
           wdata[b][j] = e1_new[j];
@@ -203,7 +210,7 @@ module g2d_wind_acc (
       end
       // a buffer starts filling with its first event
       for (int b = 0; b < 2; b++) begin
-        if (bs_q[b] == B_FREE && |ev_valid_i && ev_buf_i == 1'(b)) bs_q[b] <= B_FILL;
+        if (bs_q[b] == B_FREE && |ev_valid_i && is_buf(ev_buf_i, b)) bs_q[b] <= B_FILL;
       end
       if (done_i) begin
         bs_q[done_buf_i]   <= B_WAIT;
@@ -211,13 +218,13 @@ module g2d_wind_acc (
         wait_q[done_buf_i] <= 2'd2;
       end
       for (int b = 0; b < 2; b++) begin
-        if (bs_q[b] == B_WAIT && !(done_i && done_buf_i == 1'(b))) begin
+        if (bs_q[b] == B_WAIT && !(done_i && is_buf(done_buf_i, b))) begin
           if (wait_q[b] != '0) wait_q[b] <= wait_q[b] - 2'd1;
-          else if (!sw_act_q && !s1_v_q && next_sw_q == 1'(b)) begin
+          else if (!sw_act_q && !s1_v_q && is_buf(next_sw_q, b)) begin
             // sweeps run in fill order (the passes alternate between the buffers)
             bs_q[b]  <= B_SWEEP;
             sw_act_q <= 1'b1;
-            sw_buf_q <= 1'(b);
+            sw_buf_q <= is_buf(1'b1, b);
             sx_q     <= '0;
             sw_w_q   <= bw_q[b];
             next_sw_q <= ~next_sw_q;

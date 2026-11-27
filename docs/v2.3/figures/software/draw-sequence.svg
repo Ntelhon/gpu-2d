@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 589" width="840" height="589" role="img" aria-labelledby="title description">
+<title id="title">VG-Lite command submission</title>
+<desc id="description">Logical completion sequence. Vertical spacing is not a cycle scale.</desc>
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="7" refX="7" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#486474"/></marker>
+<marker id="highlight" markerWidth="8" markerHeight="7" refX="7" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#137181"/></marker>
+</defs>
+<rect x="0" y="0" width="840" height="589" fill="#ffffff"/>
+<path d="M102,53 V576" fill="none" stroke="#486474" stroke-width="1.65" stroke-dasharray="5 5"/>
+<rect x="13" y="12" width="178" height="41" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="102.0" y="37.5" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">Application</text>
+<path d="M310,53 V576" fill="none" stroke="#486474" stroke-width="1.65" stroke-dasharray="5 5"/>
+<rect x="221" y="12" width="178" height="41" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="310.0" y="37.5" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">Driver and HAL</text>
+<path d="M520,53 V576" fill="none" stroke="#486474" stroke-width="1.65" stroke-dasharray="5 5"/>
+<rect x="431" y="12" width="178" height="41" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="520.0" y="37.5" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">G2D</text>
+<path d="M727,53 V576" fill="none" stroke="#486474" stroke-width="1.65" stroke-dasharray="5 5"/>
+<rect x="638" y="12" width="178" height="41" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="727.0" y="37.5" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">GPU-visible RAM</text>
+<path d="M102,94 H310" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<rect x="161.0" y="71" width="90" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="206.0" y="86" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">Draw call</text>
+<path d="M310,137 H727" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<rect x="426.0" y="114" width="185" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="518.5" y="129" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">Write draw commands</text>
+<path d="M102,180 H310" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<rect x="140.0" y="157" width="132" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="206.0" y="172" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">Finish</text>
+<path d="M310,223 H727" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<rect x="399.0" y="200" width="239" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="518.5" y="215" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">Clean commands and scratch</text>
+<path d="M310,266 H520" fill="none" stroke="#137181" stroke-width="1.65" marker-end="url(#highlight)"/>
+<rect x="311.0" y="243" width="208" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="415.0" y="258" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">CMD_ADDR then CMD_KICK</text>
+<path d="M520,309 H727" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<rect x="551.5" y="286" width="144" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="623.5" y="301" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">Fetch and execute</text>
+<path d="M520,352 H727" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<rect x="565.5" y="329" width="116" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="623.5" y="344" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">Target writes</text>
+<path d="M727,395 H520" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<rect x="553.5" y="372" width="140" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="623.5" y="387" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">Write responses</text>
+<path d="M310,438 H520" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<rect x="343.0" y="415" width="144" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="415.0" y="430" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">Read FENCE_SEQ</text>
+<path d="M520,481 H310" fill="none" stroke="#137181" stroke-width="1.65" marker-end="url(#highlight)" stroke-dasharray="5 5"/>
+<rect x="328.0" y="458" width="174" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="415.0" y="473" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">Completed sequence</text>
+<path d="M310,524 H727" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<rect x="393.0" y="501" width="251" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="518.5" y="516" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">Invalidate tracked target ranges</text>
+<path d="M310,565 H102" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)" stroke-dasharray="5 5"/>
+<rect x="141.0" y="542" width="130" height="19" rx="0" fill="#ffffff" stroke="#ffffff" stroke-width="1.5"/>
+<text x="206.0" y="557" text-anchor="middle" font-family="DejaVu Sans" font-size="14" font-weight="400" fill="#486474">Finish returns</text>
+</svg>

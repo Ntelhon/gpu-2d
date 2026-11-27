@@ -506,8 +506,9 @@ def scene_blits(rng, n=6):
             srect = (x0, y0, rng.randint(x0 + 1, sw), rng.randint(y0 + 1, sh))
             extra = f" {srect[0]} {srect[1]} {srect[2] - srect[0]} {srect[3] - srect[1]}"
         _, clip = exp_target({t: (0, 0)}, sc, t, scs)
-        rc, _, _, _ = gm.blit_setup([list(r) for r in m], list(srect), list(clip))
-        call = ("blit", t, scs, s, m, srect, blend, color, flt, alpha, (mode, transp, premul), keys, endian[s]) \
+        mr = rect_matrix(m, srect[0], srect[1])
+        rc, _, _, _ = gm.blit_setup([list(r) for r in mr], list(srect), list(clip))
+        call = ("blit", t, scs, s, mr, srect, blend, color, flt, alpha, (mode, transp, premul), keys, endian[s]) \
             if rc == 0 else ("empty",)
         # rendering.md §9.3: det == 0 or a coefficient beyond 32 bits is INVALID_ARGUMENT; empty is success
         sc.expect.append("INVALID_ARGUMENT" if rc == -1 else "SUCCESS")
@@ -586,6 +587,12 @@ def check_rcs(rcs, allowed=("SUCCESS",)):
     ok = {E[f"VG_LITE_{a}"] for a in allowed}
     bad = [(n, c) for n, c in rcs if c not in ok]
     assert not bad, f"unexpected return codes {bad[:5]}"
+
+
+def rect_matrix(m, ox, oy):
+    """vg_lite_blit_rect (rendering.md §7.2, Q-API-31): the matrix maps the rect's top-left texel (ox, oy) to its origin,
+    i.e. the driver draws with M x T(-ox, -oy), composed in double in this order (drv_draw.c blit)."""
+    return [[r[0], r[1], r[2] - ox * r[0] - oy * r[1]] for r in m]
 
 
 def check_blit_rcs(sc, rcs):

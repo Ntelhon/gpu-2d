@@ -1,5 +1,28 @@
 # Project status
 
+**v2.3 (ASIC timing rounds): done, approved 2026-11-26** (user: "approved to merge this version into main"), branch
+`v2.3-asic` merged into `main`, tag `v2.3`. RTL register slices for timing (`g2d_axi_rd` client slices and two-step
+splitter, `g2d_grad` input register, `g2d_dst_rd` span slice; make test 140/140, coverage 100 %), IHP SG13G2 layouts
+p23a and p23b (slow corner 31.3 -> 45.3 MHz, hold met, routed-netlist GLS passes; docs/ASIC.md), external DC 45 nm
+cross-check, review 2026-11-26 answered, performance re-measured (+0.1 to +0.4 % busy cycles, spec/bandwidth.md
+§8.1). Not done: the FPGA board check of this RTL (user) and the 50 MHz slow corner (next version's RTL).
+v2.3 technical manuals merged 2026-11-27 (`docs/v2.3`, user's branch `v2.3-docs`; PDFs in git). Their discrepancy
+register (D-01 .. D-12) was checked against the RTL and resolved: spec and docs corrected; two RTL items for v2.4,
+OPEN_QUESTIONS Q-RTL-1 (R-channel register slice, AXI no-combinational-path rule) and Q-RTL-11 (READY during the
+core-reset delay).
+
+**v2.2 (feature showcase): done, approved 2026-11-25** (user: "we can merge this branch as new version"), branch
+`feat-showcase` merged into `main`, tag `v2.2`. The G2D feature showcase (docs/SHOWCASE.md): five 640 x 480 pages
+(paths and gradients, blits and 2.5D, blending and effects, pixel formats, the cooling-loop panel) drawn by LVGL and
+the VGLite API, on the host (golden model), the live RTL and the Genesys2 (VGA, partial redraw, per-frame CPU / GPU /
+VGA time split). Board: check frames 5 / 5 bit-exact against the golden model; pages 2 and 4 at the 60 Hz display
+rate, page 1 ~16 fps and page 3 21-43 fps (CPU-side path geometry), page 5 ~13 fps (LVGL on the 50 MHz CVA6). Also
+in v2.2: `vg_lite_blit_rect` places the rect's top-left texel at the matrix origin (Q-API-31, driver only), perspective
+blits far from the target origin (rendering.md §9.3), Q-FPGA-10 closed on the board, `--program` in the run scripts.
+Tests at the merge: model ctest 7 / 7; test_scenes + test_lvgl 218 passed; test_live 30 passed (dw64, dw128);
+`make test` 138 / 140 before the live rebuild (stale dw128 binaries, then passing; scripts/tests test_packaging needs
+`lxml`, missing from ~/tools/python: environment).
+
 **v2.0 (drivers and closure): done 2026-11-16**, finalized on the user's instruction ("accept this gds as reference ...
 create the documents and finalize v2.0"), merged into `main`, tag `v2.0` (local; the user pushes tags). Steps: A
 drivers / interrupts / FreeRTOS, B Linux, C ASIC reference layout + programming manual + closure. The ASIC layout is a
@@ -14,10 +37,10 @@ pending). Results: "Test results (v1.8 board-proven)" below.
 
 **Side project DOOM: done, approved 2026-11-06 with known bugs** (user: "tag doom as approved with current bugs"),
 merged into `main`, tag `doom-done`. DOOM runs on the Genesys2 from the SD card, keyboard on the HID port, picture on
-VGA presented by the G2D; residual VGA glitches (Q-FPGA-11), path rendering on the board (Q-FPGA-10) and the trimmed
-Cheshire hang (Q-FPGA-9) stay open. Results: "Test results (DOOM side project)" below, docs/FPGA.md FPG-12..FPG-15.
+VGA presented by the G2D; residual VGA glitches (Q-FPGA-11), path rendering on the board (Q-FPGA-10, resolved 2026-11-23)
+and the trimmed Cheshire hang (Q-FPGA-9) stayed open. Results: "Test results (DOOM side project)" below, docs/FPGA.md FPG-12..FPG-15.
 
-Current version: **v1.5 (image paint on paths + radial gradients)**, done, approved 2026-10-24, merged into `main`, tag
+**v1.5 (image paint on paths + radial gradients)**: done, approved 2026-10-24, merged into `main`, tag
 `v1.5-done`. v1.6 (VGLite 4 extras) continues on `v1.6-vglite-extras` from the v1.5 tip (user
 2026-10-24: "start v1.5 and then v1.6 next to it"). v1.4 (small hardware features) done, approved 2026-10-24 (with the changes in the decision log), merged
 into `main`, tag `v1.4-done`. v1.3 (driver-only
@@ -96,10 +119,49 @@ Phase 5 done (tag `phase-5-done`, approved 2026-10-16). Phase 4 done (tag `phase
 
 ## In progress
 
+**v2.3 ASIC rounds p23a + p23b** (2026-11-23 .. 26, branch `v2.3-asic`, docs/ASIC.md "v2.3 layout p23a" and "p23b";
+phase report given 2026-11-26; approved and merged into `main` 2026-11-26, tag `v2.3`).
+- RTL changes:
+  - `g2d_dst_rd`: span and request register slices.
+  - `g2d_axi_rd`: per-client request slices and a two-step burst splitter.
+  - `g2d_grad`: an input register.
+  - Test results: make lint OK, make test 140/140, coverage 100 %.
+- Flow: `--exclude-cell sg13g2_buf_1`, `resume` / `final` / `prune` hardened.
+- Defect status:
+  - 0 fixed: gate-level `sys01` passes on the s12, p23a and s13 netlists and on the routed p23b netlist (`test_gls_top`, `test_gls_sys`, `test_sv2v_equiv`: 3 passed,
+    1 h 21).
+  - 1 fixed: hold met in all corners.
+  - 2 improved, not closed: slow corner 31.3 -> 41.6 -> 45.3 MHz; typical 71.5 MHz, fast 104.6 MHz.
+  - 3 improved: 3255 antenna nets.
+  - 4 and 5 open (need more memory).
+- Stopped at p23b (user 2026-11-26). The next version's RTL fixes the remaining 50 MHz gap: an edge-buffer read
+  register in `g2d_raster`, and the RID -> RREADY slice of Q-RTL-1.
+- Performance re-measure (review N-3, 2026-11-26, spec/bandwidth.md §8.1): v2.3 RTL against main v2.2, same
+  day. LVGL busy cycles +0.1 to +0.4 % in the recommended configurations (dw64, dw128o8), up to +2.3 % in the
+  latency-bound dw128 test configuration; identical beat counts. prf02 passes on both (lat90 blit rotated 0.864,
+  rotated45 0.895, perspective 0.834 px/clk).
+- Open after the release: the FPGA rebuild and board check of the v2.3 RTL (user), and the v2.4 area round decision.
+
+**External synthesis cross-check** (2026-11-26, docs/ASIC.md "Cross-check: Design Compiler on FreePDK45"): a third
+party ran Design Compiler on the v2.3 RTL at 45 nm (`gscl45nm`, typical corner, no wire load, SRAMs as black
+boxes) at 600 MHz. Results: 1.449 mm2 of logic, 57 403 flip-flops (matches our IHP synthesis within 0.1 %), WNS
+-0.47 ns (about 470 MHz at best). The worst paths confirm Q-RTL-1: AXI RID -> RREADY port to port, and
+`g2d_draw_check` stage 1. Waiting for the user: whether to add the R register slice and the pipeline stages.
+
+**Path rendering on the FPGA fixed** (2026-11-23, Q-FPGA-10, OPEN_QUESTIONS "Resolved"): Vivado 2024.2 built the rasterizer's parity-buffer read enable inverted (genvar
+size cast); fix in `main` (b5dbafb), verified on Vivado's netlist and on the board (`FPGA_TRIM_MASK=6`, WNS +0.029 ns):
+all 22 scenes, LVGL, VGA and IRQ bit-exact. The remaining sweep failure (paths_1) was the test program (`vgl_scene`
+kept `gpaint` between scripts), fixed with `test_scene_sequence_on_rtl`. Open: a board run of the rebuilt package
+(same bitstream, new ELF) for a clean sweep; then the Linux image on the board. `run_board.sh` / `run_doom.sh`
+program the FPGA only with `--program` now.
+
+**Linux image** (2026-11-18, branch `claude/gpu-repo-audit-roadmap-zuivgw`): `make linux-image` (docs/FPGA.md §6)
+built and tested here except the buildroot builds and the boot; the user runs it on the build server after the v2.1
+bitstream (Q-FPGA-10 check). Device-tree fix: PLIC `riscv,ndev = <58>`.
+
 **v2.1** (sv2v fix of `g2d_raster`, ASIC defect 0 fixed in the RTL) merged into `main` 2026-11-16; a new layout to
 carry it into the GDS is a separate ~10 h run (user's choice). v2.0 is finalized
-(2026-11-16). Open on the user's side: board runs (v1.8 / v1.9 bitstreams,
-Q-FPGA-10, FreeRTOS, Linux `insmod`), pushing the tags, deleting the old
+(2026-11-16). Open on the user's side: board runs (FreeRTOS, Linux `insmod`), pushing the tags, deleting the old
 remote display branch. Open on a return to the ASIC flow: docs/ASIC.md "How to improve it" (hold fix first).
 
 ## Known bugs
@@ -111,8 +173,6 @@ remote display branch. Open on a return to the ASIC flow: docs/ASIC.md "How to i
 - **Trimmed Cheshire bitstreams hang on the board** (2026-11-02, OPEN_QUESTIONS Q-FPGA-9): every `FPGA_TRIM=1`
   bitstream, the v1.7 release ones included, jams the CPU's DDR write path; do not use the v1.7 board package.
   Board builds go back to the untrimmed Cheshire; per-unit trims USB / iDMA / bus-error pass.
-- **Path rendering wrong on the board** with G2D v1.7 (2026-11-04, Q-FPGA-10): blits / clears bit-exact, path-based
-  scenes not; simulation of the same configuration passes. Under investigation.
 - **VGA scan-out glitches under load** (2026-11-06, Q-FPGA-11): with the axi_vga fork (per-frame re-sync +
   prefetch) the picture no longer slides, but some frames still blink / break for one frame while DOOM plays
   ("not super but playable"); fewer with a smaller DOOM screen size (less CPU + G2D memory traffic). Accepted for
@@ -623,6 +683,13 @@ A mutation check (W1C set/clear priority flipped in the generated RTL) was caugh
 
 | Date | Decision | By |
 |---|---|---|
+| 2026-11-25 | v2.2 approved: `feat-showcase` merged into `main`, tag `v2.2` | user |
+| 2026-11-25 | Showcase frame copy with the scissor off (board run 2: page 5 flickered); confirmed on the board (run 3) | Claude (board run by the user) |
+| 2026-11-23 | Q-API-31: `vg_lite_blit_rect` places the rect's top-left texel at the matrix origin (LVGL's reading); driver change, LVGL workaround removed | user |
+| 2026-11-23 | `run_board.sh` and `run_doom.sh` program the FPGA only with `--program` (default: the FPGA already holds the bitstream); `--no-program` still accepted | user |
+| 2026-11-23 | Q-FPGA-10 closed after the board run of the fixed bitstream; the sweep's paths_1 failure fixed in the test program (`vgl_scene` gpaint reset), not the GPU | Claude (board run by the user) |
+| 2026-11-23 | `build/` clean-up done by the user | user |
+| 2026-11-18 | `make linux-image` (user: "start make linux-image, i will use it after my bitstream job finished"): cva6-sdk Linux + g2d.ko + self-test SD image; PLIC `riscv,ndev` raised to 58 in the G2D device-tree include; kernel partition 10 MB (U-Boot reads 10 MB) | user |
 | 2026-11-17 | Repository documentation made release-grade (README, LICENSE, THIRD_PARTY, CONTRIBUTING, SECURITY, CHANGELOG, docs/README.md, GitHub templates); SPDX expression for hardware corrected to `Apache-2.0 WITH SHL-2.1` (SHL-2.1 is an SPDX exception, not a licence; licence unchanged), `scripts/spdx.py --check` enforces it; `LICENSES/SHL-0.51.txt` added; no new version | user |
 | 2026-11-16 | CI actions on Node.js 24 (checkout v5, cache v5, setup-python v6); CI history: only run 1 failed (runner DNS, transient) | user |
 | 2026-11-16 | v2.1 started (user: "work on the sv2v rasterizer problem"): sv2v mis-conversion of `na_q[~cur_q]` fixed in `g2d_raster` (`nxt_par`), sv2v equivalence tests added to `make test`; sv2v coding rule in docs/ASIC.md | user |

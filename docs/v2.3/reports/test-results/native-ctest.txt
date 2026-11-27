@@ -1,0 +1,19 @@
+Test project /tmp/g2d-v23-docqa/model
+    Start 1: test_ops
+1/7 Test #1: test_ops .........................   Passed    1.51 sec
+    Start 2: test_geom
+2/7 Test #2: test_geom ........................   Passed    0.00 sec
+    Start 3: test_driver
+3/7 Test #3: test_driver ......................   Passed    0.26 sec
+    Start 4: test_driver_opts
+4/7 Test #4: test_driver_opts .................   Passed    0.15 sec
+    Start 5: test_robust
+5/7 Test #5: test_robust ......................   Passed    0.80 sec
+    Start 6: test_threads
+6/7 Test #6: test_threads .....................   Passed    0.20 sec
+    Start 7: test_linux_hal
+7/7 Test #7: test_linux_hal ...................   Passed    0.15 sec
+
+100% tests passed out of 7
+
+Total Test time (real) =   3.10 sec

@@ -155,6 +155,9 @@ const g2d_hal_t *g2d_hal_open(void)
     return &g_hal;
 }
 
+/* The open device's file descriptor (-1 when closed), for tests that issue ioctls directly. */
+int g2d_hal_linux_fd(void) { return g_lnx.fd; }
+
 void g2d_hal_close(const g2d_hal_t *hal)
 {
     lnx_t *l = &g_lnx;

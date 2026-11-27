@@ -57,5 +57,22 @@ semantics), commands.md, regs.yaml, arch.md, api-subset.md, bandwidth.md, verifi
 
 ## Public release
 The repository moves to a new public repository after v2 (no history rewrite here). Left out of the public copy:
-`CLAUDE.md` and `docs/HANDOFF.md` (machine-specific paths and session notes), and the gitignored local research
-notes.
+`CLAUDE.md` and `docs/HANDOFF.md` (machine-specific paths and session notes), the publishing script itself, and the
+gitignored local research notes.
+
+Each release is published as one snapshot commit, "G2D vX.Y", into the public repository `Ntelhon/gpu-2d` (the
+development history stays private). `scripts/publish_public.sh X.Y` builds the branch `vX.Y-public` in this
+repository and pushes nothing:
+1. `scripts/repin_docs.py --verify` checks that every line-anchored documentation link of `main` is pinned to the
+   current file version (re-pin with `scripts/repin_docs.py --repo Ntelhon/GPU --commit <commit>` if not);
+2. the branch starts at the public repository's `main` (fetched, read only);
+3. snapshot commit: `main`'s tree minus the private files (and the development-log row of `docs/README.md`), with
+   the public author identity (GitHub no-reply address);
+4. `scripts/repin_docs.py` points the pinned documentation links, the v2.3 manuals' baseline, README, `CITATION.cff`
+   and the GitHub templates at the public repository and the snapshot commit; the PDFs are rebuilt and checked;
+5. re-pin commit. `vX.Y-public` is then exactly the public repository's next `main` (a fast-forward); the owner
+   pushes it (`git push https://github.com/Ntelhon/gpu-2d.git vX.Y-public:main`) and tags `vX.Y` there.
+
+Short commit IDs in the development records (e.g. `89530f3` in `docs/STATUS.md` or the v2.3 review records) name
+commits of the private development history; in the public repository they are identifiers only. The snapshot
+commit of a release replaces them for citation and links.

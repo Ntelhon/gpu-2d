@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // G2D in the Cheshire SoC (fpga/cheshire/g2d_chs_pkg.sv: CSR window at 0x4800_0000; external interrupt = PLIC
 // source 58). Include it after cheshire.genesys2.dts (docs/PROGRAMMING.md §7.2).
+//
+// Cheshire's cheshire.dtsi declares riscv,ndev = <51>, fewer sources than its PLIC has; the G2D patch of Cheshire
+// (fpga/cheshire/cheshire-g2d.patch) builds the PLIC with 59 sources (IDs 0..58). Linux maps only IDs 1..ndev, so
+// ndev must cover the G2D's source 58.
+&PLIC0 {
+  riscv,ndev = <58>;
+};
+
 &soc {
   gpu@48000000 {
     compatible = "g2d,g2d";

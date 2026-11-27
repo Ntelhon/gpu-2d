@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 572" width="860" height="572" role="img" aria-labelledby="core-title core-desc">
+<title id="core-title">G2D active top and core connections</title>
+<desc id="core-desc">Clock-domain selection, command execution, the core memory manager and interrupt output.</desc>
+<defs>
+<marker id="end" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#486474"/></marker>
+<marker id="start" viewBox="0 0 8 8" refX="0" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M8,0 L0,4 L8,8 Z" fill="#486474"/></marker>
+</defs>
+<style>
+text {font-family:"DejaVu Sans",sans-serif; font-size:14px; fill:#132d3d}
+.heading {font-size:15px;font-weight:700}
+.mono {font-family:"DejaVu Sans Mono",monospace;font-size:13px;fill:#486474}
+.eyebrow {font-size:13px; fill:#486474; font-weight:700; letter-spacing:1px}
+.muted {font-size:13px; fill:#486474}
+.label {font-size:13px; fill:#486474}
+</style>
+<rect width="860" height="572" fill="#ffffff"/>
+<rect x="155" y="22" width="560" height="527" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-dasharray="6 4"/>
+<text x="169" y="45" text-anchor="start" class="eyebrow">g2d_top</text>
+<rect x="284" y="62" width="298" height="482" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-dasharray="6 4"/>
+<text x="298" y="85" text-anchor="start" class="eyebrow">g2d_core  /  clk_i</text>
+<path d="M130,147 L172,147" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)" marker-start="url(#start)"/>
+<path d="M264,147 L305,147" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)" marker-start="url(#start)"/>
+<path d="M425,147 L452,147" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M507,189 L507,218" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M452,250 L425,250" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)" marker-start="url(#start)"/>
+<path d="M507,286 L507,335" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M365,286 L365,335" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M436,438 L436,482" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)" marker-start="url(#start)"/>
+<path d="M537,506 L606,506" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)" marker-start="url(#start)"/>
+<path d="M698,506 L739,506" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)" marker-start="url(#start)"/>
+<path d="M305,174 L280,174 Q274,174 274,180 L274,251 Q274,257 268,257 L130,257" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M562,134 L588,134 Q594,134 594,140 L594,489 Q594,495 588,495 L537,495" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)" marker-start="url(#start)" stroke-dasharray="5 4"/>
+<rect x="10" y="114" width="120" height="66" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="70.0" y="143.0" text-anchor="middle" class="heading">Configuration</text>
+<text x="70.0" y="161.0" text-anchor="middle" class="mono">AXI4-Lite</text>
+<rect x="172" y="114" width="92" height="66" rx="5" fill="#ffffff" stroke="#a6bccc" stroke-dasharray="6 4"/>
+<text x="218.0" y="143.0" text-anchor="middle" class="heading">Cfg CDC</text>
+<text x="218.0" y="161.0" text-anchor="middle" class="mono">CFG_ASYNC</text>
+<rect x="305" y="105" width="120" height="84" rx="5" fill="#eaf4f7" stroke="#137181"/>
+<text x="365.0" y="134.0" text-anchor="middle" class="heading">CSR control</text>
+<text x="365.0" y="152.0" text-anchor="middle" class="mono">u_csr</text>
+<text x="365.0" y="170.0" text-anchor="middle" class="mono">kick + IRQ</text>
+<rect x="452" y="105" width="110" height="84" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="507.0" y="143.0" text-anchor="middle" class="heading">Fetch words</text>
+<text x="507.0" y="161.0" text-anchor="middle" class="mono">u_fetch</text>
+<rect x="452" y="218" width="110" height="68" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="507.0" y="248.0" text-anchor="middle" class="heading">Parse</text>
+<text x="507.0" y="266.0" text-anchor="middle" class="mono">u_parse</text>
+<rect x="305" y="218" width="120" height="68" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="365.0" y="239.0" text-anchor="middle" class="heading">State / check</text>
+<text x="365.0" y="257.0" text-anchor="middle" class="mono">u_state</text>
+<text x="365.0" y="275.0" text-anchor="middle" class="mono">u_check</text>
+<rect x="316" y="335" width="235" height="103" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="433.5" y="373.5" text-anchor="middle" class="heading">Dispatch / writer mux</text>
+<text x="433.5" y="391.5" text-anchor="middle" class="mono">g2d_core logic</text>
+<text x="433.5" y="409.5" text-anchor="middle" class="mono">u_fill or u_pix</text>
+<rect x="333" y="482" width="204" height="49" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="435.0" y="502.5" text-anchor="middle" class="heading">AXI memory manager</text>
+<text x="435.0" y="520.5" text-anchor="middle" class="mono">u_axi</text>
+<rect x="606" y="482" width="92" height="49" rx="5" fill="#ffffff" stroke="#a6bccc" stroke-dasharray="6 4"/>
+<text x="652.0" y="502.5" text-anchor="middle" class="heading">Mem CDC</text>
+<text x="652.0" y="520.5" text-anchor="middle" class="mono">MEM_ASYNC</text>
+<rect x="739" y="482" width="108" height="49" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="793.0" y="502.5" text-anchor="middle" class="heading">Memory bus</text>
+<text x="793.0" y="520.5" text-anchor="middle" class="mono">AXI4 manager</text>
+<rect x="10" y="226" width="120" height="62" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="70.0" y="253.0" text-anchor="middle" class="heading">Interrupt</text>
+<text x="70.0" y="271.0" text-anchor="middle" class="mono">irq_o</text>
+<text x="602" y="215" text-anchor="start" class="label">Client 0</text>
+<text x="516" y="314" text-anchor="start" class="label">Draw</text>
+<text x="370" y="313" text-anchor="start" class="label">State</text>
+<text x="447" y="470" text-anchor="start" class="label">IDs 1–5 + writes</text>
+<text x="170" y="479" text-anchor="start" class="muted">Optional CDCs bypassed</text>
+<text x="170" y="497" text-anchor="start" class="muted">when disabled.</text>
+</svg>

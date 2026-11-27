@@ -7,6 +7,11 @@
 // client never back-pressures R. Spans are at most 256 bytes inside one 256-byte block.
 // stop_i (soft reset): no new request; idle_o ignores the contents (requests may have been dropped;
 // beats of issued bursts still arrive and fit, by the credits). clr_i clears everything.
+// v2.3 (ASIC timing, docs/ASIC.md defect 2): a span's beat count is computed when it enters the span queue, and
+// the read request leaves through a register slice (credits taken and the unpack queue written when the request
+// enters it), so no combinational path runs from the span queue through the read arbiter into other clients.
+// v2.3 second round: spans enter through a register slice, so the walker's span arithmetic and the beat count are
+// in different clocks.
 
 module g2d_dst_rd #(
   parameter int unsigned DATA_W    = 64,
@@ -50,39 +55,74 @@ module g2d_dst_rd #(
   } span_t;
 
   // ---------------------------------------------------------------- request side
-  span_t      sq_out;
-  logic       sq_valid, req_fire;
+  typedef struct packed {
+    span_t           s;
+    logic [CR_W-1:0] beats;   // beats of the span's read (v2.3: computed on entry)
+  } sq_t;
+
+  sq_t        sq_out;
+  logic       sq_valid, rq_enq, rq_in_ready, rq_valid;
   logic [$clog2(SPANS+1)-1:0] sq_cnt;
   logic [CR_W-1:0] credit_q;
-  logic [10:0] bytes;
-  logic [CR_W-1:0] beats;
+  logic [10:0] in_bytes;
+  logic [CR_W-1:0] in_beats;
   logic        uq_ready, beat_pop;
+  logic [47:0] rq_data;
+  logic [10:0] rq_bytes;
 
-  g2d_fifo #(.WIDTH($bits(span_t)), .DEPTH(SPANS)) u_sq (
-    .clk_i,
-    .rst_ni,
-    .clr_i,
+  // span input slice (v2.3)
+  logic  sp_valid, sp_ready;
+  span_t sp;
+  g2d_spill_reg #(.WIDTH($bits(span_t))) u_sp (
+    .clk_i, .rst_ni, .clr_i,
     .in_valid_i  (span_valid_i),
     .in_ready_o  (span_ready_o),
     .in_data_i   (span_t'{addr: span_addr_i, n: span_n_i}),
+    .out_valid_o (sp_valid),
+    .out_ready_i (sp_ready),
+    .out_data_o  (sp)
+  );
+
+  assign in_bytes = 11'(sp.n) << cfg_lg_i;
+  assign in_beats = CR_W'((11'(sp.addr[OFF_W-1:0]) + in_bytes - 11'd1) >> OFF_W) + CR_W'(1);
+
+  g2d_fifo #(.WIDTH($bits(sq_t)), .DEPTH(SPANS)) u_sq (
+    .clk_i,
+    .rst_ni,
+    .clr_i,
+    .in_valid_i  (sp_valid),
+    .in_ready_o  (sp_ready),
+    .in_data_i   (sq_t'{s: sp, beats: in_beats}),
     .out_valid_o (sq_valid),
-    .out_ready_i (req_fire),
+    .out_ready_i (rq_enq),
     .out_data_o  (sq_out),
     .count_o     (sq_cnt)
   );
 
-  assign bytes = 11'(sq_out.n) << cfg_lg_i;
-  assign beats = CR_W'((11'(sq_out.addr[OFF_W-1:0]) + bytes - 11'd1) >> OFF_W) + CR_W'(1);
+  assign rq_bytes = 11'(sq_out.s.n) << cfg_lg_i;
 
-  assign rd_req_valid_o = sq_valid & uq_ready & ~stop_i & (credit_q >= beats);
-  assign rd_req_addr_o  = sq_out.addr;
-  assign rd_req_len_o   = 16'(bytes - 11'd1);
-  assign req_fire       = rd_req_valid_o & rd_req_ready_i;
+  // a span becomes a request when the beat buffer has room for all its beats and the unpack queue for its entry
+  assign rq_enq = sq_valid & uq_ready & ~stop_i & (credit_q >= sq_out.beats) & rq_in_ready;
+
+  g2d_spill_reg #(.WIDTH(48)) u_rq (
+    .clk_i, .rst_ni, .clr_i,
+    .in_valid_i  (rq_enq),
+    .in_ready_o  (rq_in_ready),
+    .in_data_i   ({sq_out.s.addr, 16'(rq_bytes - 11'd1)}),
+    .out_valid_o (rq_valid),
+    .out_ready_i (rd_req_ready_i),
+    .out_data_o  (rq_data)
+  );
+
+  // stop_i withdraws a pending request (the read arbiter allows that; clr_i then empties the slice)
+  assign rd_req_valid_o = rq_valid & ~stop_i;
+  assign rd_req_addr_o  = rq_data[47:16];
+  assign rd_req_len_o   = rq_data[15:0];
 
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni)     credit_q <= CR_W'(BEATS);
     else if (clr_i)  credit_q <= CR_W'(BEATS);
-    else             credit_q <= credit_q - (req_fire ? beats : '0) + CR_W'(beat_pop);
+    else             credit_q <= credit_q - (rq_enq ? sq_out.beats : '0) + CR_W'(beat_pop);
   end
 
   // ---------------------------------------------------------------- beat buffer
@@ -112,9 +152,9 @@ module g2d_dst_rd #(
     .clk_i,
     .rst_ni,
     .clr_i,
-    .in_valid_i  (req_fire),
+    .in_valid_i  (rq_enq),
     .in_ready_o  (uq_ready),
-    .in_data_i   (sq_out),
+    .in_data_i   (sq_out.s),
     .out_valid_o (uq_valid),
     .out_ready_i (uq_pop),
     .out_data_o  (uq_out),
@@ -157,7 +197,7 @@ module g2d_dst_rd #(
     end
   end
 
-  assign idle_o = stop_i | (sq_cnt == '0 && uq_cnt == '0 && credit_q == CR_W'(BEATS));
+  assign idle_o = stop_i | (!sp_valid && sq_cnt == '0 && uq_cnt == '0 && credit_q == CR_W'(BEATS));
 
   logic unused;
   assign unused = ^{sh[DATA_W+31:32], uq_out.addr[31:OFF_W]};

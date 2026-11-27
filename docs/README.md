@@ -4,6 +4,7 @@
 
 | Document | Contents |
 |---|---|
+| [v2.3 manuals](v2.3/README.md) | User Guide, Integration Guide and Software Guide for v2.3 ([PDFs](v2.3/release/)), with their engineering records (traceability, discrepancies, validation) |
 | [INTEGRATION.md](INTEGRATION.md) | SoC integration: ports, parameters, bus adapters, clocks and resets, memories, constraints, packaging (FuseSoC, Bender, IP-XACT) |
 | [PROGRAMMING.md](PROGRAMMING.md) | Programming manual: VGLite driver, HAL interface, command buffers, interrupts, caches, operating-system ports |
 | [regs.md](regs.md) | Register reference (generated from `spec/regs.yaml`) |
@@ -26,6 +27,7 @@
 
 | Document | Contents |
 |---|---|
+| [SHOWCASE.md](SHOWCASE.md) | Feature showcase: pages, architecture, board results |
 | [FPGA.md](FPGA.md) | FPGA prototype on the Genesys2 with the Cheshire SoC: build, timing, board results |
 | [ASIC.md](ASIC.md) | ASIC reference layout on IHP SG13G2: flow, results, known defects, improvements |
 | [VERIFICATION_MATRIX.md](VERIFICATION_MATRIX.md) | Cross-checks against third-party renderers (Skia, ThorVG, matplotlib) |

@@ -250,6 +250,9 @@ int main(int argc, char **argv)
             printf("%s %ld\n", k_enums[i].name, k_enums[i].value);
         return 0;
     }
+    /* every script starts from the same state: on bare metal the scripts run one after another in one program,
+     * and a gpaint left by an earlier script changed the radial draws of a later one (Q-FPGA-10 sweep, paths_1) */
+    g_gpaint = 0;
     e = vg_lite_init(0, 0);
     rc("init", e);
     if (e != VG_LITE_SUCCESS)

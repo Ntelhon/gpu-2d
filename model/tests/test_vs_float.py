@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 import floatref as fr
+import g2d_model as gm
 import scenes as sc
 
 I3 = [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
@@ -136,6 +137,26 @@ def test_gradient_spread_modes(spread):
         if spread == 1:
             d = np.minimum(d, 256 - d)
         assert d.max() <= 1, (spread, d.max())
+
+
+def test_perspective_far_from_origin():
+    """rendering.md §9.3 step 3 (2026-11-23): a strong perspective far from the target origin, whose w row does not fit
+    s1.30 when scaled by the corners' |w| (|i| / s = 2.03), is scaled so that the row just fits (max |w row| / s =
+    1.999) and draws correctly (it was INVALID_ARGUMENT): bilinear within §12's 2.5 inside the border, point sampling
+    covers exactly the pixels whose centre maps into the image."""
+    m = [[1.0, 1.24437, 189.27], [0.0, 1.22029, 126.426], [0.0, 0.00397561, 0.809171]]
+    src = sc.test_image(128, 96, seed=5, smooth=True)
+    rc, xf, persp, _ = gm.blit_setup(m, [0, 0, 128, 96], [0, 0, 420, 260])
+    assert rc == 0 and persp and xf[8] == 2146409906      # rha(1.999 * 2^30)
+    inv = np.linalg.inv(np.array(m))
+    ref, inside, u, v = fr.blit_bilinear(src, (0, 0, 128, 96), inv, 420, 260)
+    got, _ = sc.render_blit(src, m, 420, 260, bilinear=True)
+    ch = np.stack([(got >> s_) & 255 for s_ in (24, 16, 8, 0)], -1).astype(float)
+    interior = inside & (u > 1) & (u < 127) & (v > 1) & (v < 95)
+    assert interior.sum() > 5000 and np.abs(ch - ref)[interior].max() <= 2.5
+    gotp, _ = sc.render_blit(src, m, 420, 260, bilinear=False)
+    safe = (np.abs(u - np.round(u)) > 1e-3) & (np.abs(v - np.round(v)) > 1e-3)
+    assert (((gotp != 0) != inside) & safe).sum() == 0
 
 
 def test_perspective_openvg_subset():

@@ -19,6 +19,8 @@ export G2D_FPGA_TRIM=${G2D_FPGA_TRIM:-0}
 if [ "$G2D_FPGA_TRIM" = 1 ]; then OUT=${OUT}_trim; TOP_ARGS="$TOP_ARGS --trim"; fi
 # per-unit trim (Q-FPGA-9): G2D_FPGA_TRIM_MASK=<hex> (bit 0 USB, 1 iDMA, 2 bus-error units, 3 I2C), own output dir
 if [ -n "${G2D_FPGA_TRIM_MASK:-}" ]; then OUT=${OUT}_tm${G2D_FPGA_TRIM_MASK}; fi
+# build variants with other RTL (Makefile FPGA_RASTER=v12 -> _r12): own output dir
+OUT=${OUT}${G2D_FPGA_SUFFIX:-}
 # DOOM side project: chs_ps2 on the USB HID pins (bitstream g2d_chs[_async][_trim]_doom.genesys2.bit)
 export G2D_FPGA_DOOM=${G2D_FPGA_DOOM:-0}
 if [ "$G2D_FPGA_DOOM" = 1 ]; then OUT=${OUT}_doom; TOP_ARGS="$TOP_ARGS --ps2"; fi

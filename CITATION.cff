@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0
+# Citation metadata (Citation File Format 1.2.0, https://citation-file-format.github.io).
+# GitHub shows it as "Cite this repository"; Zenodo and Zotero read it too.
+# Update `version` and `date-released` with every release tag (CONTRIBUTING.md; checked by
+# scripts/tests/test_citation.py against CHANGELOG.md and the README's BibTeX entry).
+cff-version: 1.2.0
+message: >-
+  If you use G2D in academic or other published work, please cite it using the metadata below,
+  and name the version you used.
+type: software
+title: "G2D: A 2D / 2.5D Vector Graphics GPU IP Compatible with the VGLite API"
+abstract: >-
+  G2D is a synthesizable 2D and 2.5D graphics processor IP in SystemVerilog for embedded user interfaces.
+  It implements the public VGLite API and comes with a bit-accurate C++ golden model, a self-checking
+  cocotb / Verilator verification environment, bare-metal, FreeRTOS and Linux drivers, an FPGA prototype
+  on the Genesys2 with the Cheshire SoC, and an ASIC reference layout on IHP SG13G2. Hardware descriptions
+  are licensed Apache-2.0 WITH SHL-2.1 (Solderpad Hardware License v2.1), all other original work Apache-2.0.
+authors:
+  - given-names: Furkan
+    family-names: Karabulut
+version: "2.3"
+date-released: 2026-11-26
+repository-code: "https://github.com/Ntelhon/GPU"
+url: "https://github.com/Ntelhon/GPU"
+# The schema takes SPDX licence IDs only, so the hardware exception is given in the abstract.
+license: Apache-2.0
+keywords:
+  - GPU
+  - 2D graphics
+  - vector graphics
+  - VGLite
+  - hardware accelerator
+  - SystemVerilog
+  - RISC-V SoC
+  - FPGA
+  - ASIC
+  - open-source hardware

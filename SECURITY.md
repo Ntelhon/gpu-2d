@@ -6,8 +6,8 @@ Security fixes are made on `main` and included in the next release. Only the lat
 
 | Version | Supported |
 |---|---|
-| 2.1 (latest) | Yes |
-| < 2.1 | No |
+| 2.3 (latest) | Yes |
+| < 2.3 | No |
 
 ## Scope
 
@@ -20,8 +20,10 @@ Relevant reports include, for example:
 
 G2D checks every draw's buffers against an address window (`ADDR_WIN_LO` / `ADDR_WIN_HI`, `spec/arch.md`), but
 that window is programmed by the same software that issues the commands. Where isolation between software domains is
-required, restrict the AXI master with the SoC's IOMMU or interconnect firewall, and set AxPROT accordingly
-(`docs/INTEGRATION.md`).
+required, restrict the AXI master with the SoC's IOMMU or interconnect firewall. AxPROT comes from the CSR `MEM_ATTR`, resets
+to 0 (unprivileged, **Secure**, data) and can be written by any software that reaches the configuration port. In a
+TrustZone SoC, either make the configuration port Secure-only or let the interconnect force AxPROT[1] = 1
+(Non-secure) on the GPU's master port (`docs/INTEGRATION.md`).
 
 ## Reporting a vulnerability
 

@@ -36,8 +36,9 @@ Third-party material keeps its own licence (details in THIRD_PARTY.md):
   sw/include/vg_lite.h                 MIT (the public VGLite API header; its own copyright notice)
   fpga/cheshire/axi_vga_g2d/           SHL-0.51 (its own LICENSE file; also LICENSES/SHL-0.51.txt)
   fpga/cheshire/cheshire-g2d.patch     changes to Cheshire, under Cheshire's licence (SHL-0.51)
+  dv/models/xc7_cells_yosys.v          ISC (Yosys' Xilinx primitive simulation models; its own notice)
 
-Licence texts in LICENSES/: Apache-2.0, SHL-2.1, SHL-0.51, MIT, BSD-2-Clause, GPL-2.0-only, GPL-2.0-or-later.
+Licence texts in LICENSES/: Apache-2.0, SHL-2.1, SHL-0.51, ISC, MIT, BSD-2-Clause, GPL-2.0-only, GPL-2.0-or-later.
 
 Unless required by applicable law or agreed to in writing, the material in this repository is distributed on an
 "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the licence texts for

@@ -14,6 +14,12 @@
 // that request is dropped (its client receives nothing; the GPU halts on the error).
 // stop_i: no new burst is issued and the rest of the current request is dropped. Outstanding bursts
 // still complete. clr_i (soft reset, only after drain) clears all state.
+//
+// v2.3 (ASIC timing, docs/ASIC.md): every client request enters through a two-entry register slice (the arbiter
+// sees registers only; a client's ready comes from its own slice), and the splitter takes two clocks per burst:
+// "calc" registers the burst (size, end, beats, byte masks, window check), "issue" sends it. The next request is
+// taken in the clock that issues the last burst of the current one. Requests in a slice under stop_i are taken
+// and dropped like the rest of a request.
 
 module g2d_axi_rd #(
   parameter int unsigned N_CLIENTS       = 1,
@@ -68,6 +74,25 @@ module g2d_axi_rd #(
   localparam int unsigned CNT_W = $clog2(RD_OUTSTANDING + 1);
   localparam int unsigned META_W = 32 + 2 * DB + 1;
 
+  // ---------------------------------------------------------------- client request slices (v2.3)
+  logic [N_CLIENTS-1:0]       cq_valid, cq_ready;
+  logic [N_CLIENTS-1:0][31:0] cq_addr;
+  logic [N_CLIENTS-1:0][15:0] cq_len;
+
+  for (genvar c = 0; c < N_CLIENTS; c++) begin : g_cq
+    g2d_spill_reg #(.WIDTH(48)) u_cq (
+      .clk_i,
+      .rst_ni,
+      .clr_i,
+      .in_valid_i  (req_valid_i[c]),
+      .in_ready_o  (req_ready_o[c]),
+      .in_data_i   ({req_addr_i[c], req_len_i[c]}),
+      .out_valid_o (cq_valid[c]),
+      .out_ready_i (cq_ready[c]),
+      .out_data_o  ({cq_addr[c], cq_len[c]})
+    );
+  end
+
   // ---------------------------------------------------------------- request arbitration
   logic            arb_valid;
   logic [CI_W-1:0] arb_idx;
@@ -77,7 +102,7 @@ module g2d_axi_rd #(
     .clk_i,
     .rst_ni,
     .clr_i,
-    .req_i   (req_valid_i),
+    .req_i   (cq_valid),
     .ack_i   (req_take),
     .valid_o (arb_valid),
     .idx_o   (arb_idx)
@@ -85,17 +110,19 @@ module g2d_axi_rd #(
 
   // ---------------------------------------------------------------- splitter
   logic            act_q;
+  logic            bv_q;      // v2.3: the burst registers hold the burst at cur_q ("issue" step)
   logic [CI_W-1:0] cli_q;
   logic [32:0]     cur_q;     // next byte address; bit 32 = the request wrapped past 2^32
   logic [16:0]     rem_q;     // bytes remaining (1..65536)
+  logic            issue, drop, b_last_q;
 
-  assign req_take = arb_valid & ~act_q;
+  assign req_take = arb_valid & (~act_q | (issue & b_last_q));
   always_comb begin
-    req_ready_o = '0;
-    req_ready_o[arb_idx] = req_take;
+    cq_ready = '0;
+    cq_ready[arb_idx] = req_take;
   end
 
-  // current burst
+  // current burst ("calc" step: computed from cur_q / rem_q, registered below)
   logic [MB_W:0]   to_bound;
   logic [16:0]     chunk;
   logic [32:0]     end_x;     // last byte, 33 bits to see wrap
@@ -119,6 +146,13 @@ module g2d_axi_rd #(
     end
   end
 
+  // burst registers (v2.3)
+  logic [16:0]     b_chunk_q;
+  logic [32:0]     b_end_q;
+  logic [8:0]      b_beats_q;
+  logic [DB-1:0]   b_head_q, b_tail_q;
+  logic            b_win_q;
+
   // AR register
   logic              ar_valid_q;
   logic [CI_W-1:0]   ar_id_q;
@@ -126,11 +160,12 @@ module g2d_axi_rd #(
   logic [7:0]        ar_len_q;
   logic [CNT_W-1:0]  cnt_q;
   logic [N_CLIENTS-1:0] meta_in_ready;
-  logic              ar_free, can_issue, issue, drop;
+  logic              ar_free, can_issue, calc;
 
+  assign calc      = act_q & ~bv_q;
   assign ar_free   = ~ar_valid_q | m_axi_arready_i;
-  assign can_issue = act_q & ar_free & meta_in_ready[cli_q] & (cnt_q < CNT_W'(RD_OUTSTANDING));
-  assign drop      = act_q & (stop_i | ~in_win);
+  assign can_issue = act_q & bv_q & ar_free & meta_in_ready[cli_q] & (cnt_q < CNT_W'(RD_OUTSTANDING));
+  assign drop      = act_q & bv_q & (stop_i | ~b_win_q);
   assign issue     = can_issue & ~drop;
 
   logic r_done;  // last beat of a burst accepted
@@ -138,6 +173,7 @@ module g2d_axi_rd #(
   always_ff @(posedge clk_i or negedge rst_ni) begin
     if (!rst_ni) begin
       act_q      <= 1'b0;
+      bv_q       <= 1'b0;
       cli_q      <= '0;
       cur_q      <= '0;
       rem_q      <= '0;
@@ -148,31 +184,50 @@ module g2d_axi_rd #(
       cnt_q      <= '0;
     end else if (clr_i) begin
       act_q      <= 1'b0;
+      bv_q       <= 1'b0;
       ar_valid_q <= 1'b0;
       cnt_q      <= '0;
     end else begin
       if (m_axi_arready_i) ar_valid_q <= 1'b0;
-      if (req_take) begin
-        act_q <= 1'b1;
-        cli_q <= arb_idx;
-        cur_q <= {1'b0, req_addr_i[arb_idx]};
-        rem_q <= 17'(req_len_i[arb_idx]) + 17'd1;
-      end else if (drop) begin
+      if (calc) bv_q <= 1'b1;
+      if (drop) begin
         act_q <= 1'b0;
-      end else if (issue) begin
+        bv_q  <= 1'b0;
+      end
+      if (issue) begin
         ar_valid_q <= 1'b1;
         ar_id_q    <= cli_q;
         ar_addr_q  <= {cur_q[31:OFF_W], {OFF_W{1'b0}}};
-        ar_len_q   <= 8'(beats - 9'd1);
-        cur_q      <= end_x + 33'd1;
-        rem_q      <= rem_q - chunk;
-        if (last_burst) act_q <= 1'b0;
+        ar_len_q   <= 8'(b_beats_q - 9'd1);
+        cur_q      <= b_end_q + 33'd1;
+        rem_q      <= rem_q - b_chunk_q;
+        bv_q       <= 1'b0;
+        if (b_last_q) act_q <= 1'b0;
+      end
+      if (req_take) begin   // also in the clock that issues the last burst of the current request
+        act_q <= 1'b1;
+        bv_q  <= 1'b0;
+        cli_q <= arb_idx;
+        cur_q <= {1'b0, cq_addr[arb_idx]};
+        rem_q <= 17'(cq_len[arb_idx]) + 17'd1;
       end
       cnt_q <= cnt_q + CNT_W'(issue) - CNT_W'(r_done);
     end
   end
 
-  assign err_win_o  = act_q & ~stop_i & ~in_win;
+  always_ff @(posedge clk_i) begin
+    if (calc) begin
+      b_chunk_q <= chunk;
+      b_end_q   <= end_x;
+      b_beats_q <= beats;
+      b_head_q  <= head;
+      b_tail_q  <= tail;
+      b_last_q  <= last_burst;
+      b_win_q   <= in_win;
+    end
+  end
+
+  assign err_win_o  = act_q & bv_q & ~stop_i & ~b_win_q;
 
   assign m_axi_arid_o    = ID_W'(ar_id_q);
   assign m_axi_arlen_o   = ar_len_q;
@@ -203,7 +258,7 @@ module g2d_axi_rd #(
       .clr_i,
       .in_valid_i  (issue && cli_q == CI_W'(c)),
       .in_ready_o  (meta_in_ready[c]),
-      .in_data_i   ({cur_q[31:0], head, tail, last_burst}),
+      .in_data_i   ({cur_q[31:0], b_head_q, b_tail_q, b_last_q}),
       .out_valid_o (meta_valid[c]),
       .out_ready_i (meta_pop[c]),
       .out_data_o  (meta_out[c]),
@@ -252,7 +307,7 @@ module g2d_axi_rd #(
 
   assign err_rd_o   = r_hs & rid_ok & m_axi_rresp_i[1];
   assign err_addr_o = err_win_o ? cur_q[31:0] : m[1 + 2 * DB +: 32];
-  assign idle_o     = ~act_q & ~ar_valid_q & (cnt_q == '0);
+  assign idle_o     = ~act_q & ~ar_valid_q & (cnt_q == '0) & ~|cq_valid;
 
   logic unused;
   assign unused = m_axi_rresp_i[0];   // SLVERR and DECERR are treated alike

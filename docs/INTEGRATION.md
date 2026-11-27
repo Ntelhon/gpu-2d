@@ -6,7 +6,7 @@ screen is the job of the SoC's display controller (G2D has none, like other GPU 
 
 Reference material: `spec/arch.md` (architecture, ports, parameters), `docs/regs.md` (register map, generated from
 `spec/regs.yaml`), `spec/commands.md` (command format), `spec/rendering.md` (bit-exact rendering rules).
-Software: `sw/driver/vg_lite` implements the VGLite API on G2D through a small HAL (`sw/driver/hal`).
+Software: `sw/driver/vg_lite` implements the VGLite API on G2D through a small HAL (`sw/hal`: bare-metal, FreeRTOS, Linux and model backends; `dv/live` for the live RTL).
 
 ## 1. Choosing the top level
 
@@ -51,7 +51,7 @@ The full list is `spec/arch.md` §3. The ones an integrator normally sets:
 | `RD_OUTSTANDING`, `WR_OUTSTANDING` | 16, 8 | bursts in flight; must not exceed what the interconnect accepts |
 | `MAX_BURST_BYTES` | 256 | longest burst, 64..4096 |
 | `CFG_ASYNC`, `MEM_ASYNC` | 0 | put the configuration / memory port on its own clock (§3) |
-| `FEATURES` | all | leave out optional units to save area (`spec/arch.md` §3; the driver adapts via `HWCFG`) |
+| `FEATURES` | all | leave out optional units (`spec/arch.md` §3; the driver adapts via `HWCFG`, draws of a missing unit are rejected). The area saved relies on synthesis removing the constant-disabled logic and has not been measured yet |
 | `IRQ_PULSE`, `IRQ_ACTIVE_LOW` | 0, 0 | interrupt style (§5) |
 | `RST_STAGES` | 2 | core reset distribution stages |
 
@@ -63,7 +63,9 @@ The full list is `spec/arch.md` §3. The ones an integrator normally sets:
   in the configuration-port domain.
 - **Resets.** Active low, asserted asynchronously, released synchronously to their own clock: the integrator's
   reset synchronizer drives `rst_ni`, `rst_cfg_ni`, `rst_mem_ni`. With a crossing, assert all three together
-  (`spec/arch.md` §2.2).
+  (`spec/arch.md` §2.2). **Until v2.4:** no configuration access for `RST_STAGES` + 1 core cycles after `rst_ni`
+  rises (single-clock build): READY is already high while the core reset is still held, and a request started then
+  is lost (`spec/arch.md` §2.2, OPEN_QUESTIONS Q-RTL-11). A CPU that boots from the same reset is far slower than this.
 - **`test_mode_i`.** Tie to 0. In scan test mode, 1 makes the core reset follow `rst_ni` directly (the internal
   reset distribution flops are bypassed).
 - **Constraints.** `syn/constraints/g2d_top.sdc` is a standard-SDC template: core clock (default 600 MHz),
@@ -77,10 +79,20 @@ The full list is `spec/arch.md` §3. The ones an integrator normally sets:
 
 - AXI4 master, INCR bursts only, never across 4 KB, full-width beats, read ID = read client index, single write
   ID (`spec/arch.md` §4.2). Bursts in flight up to `RD_OUTSTANDING` / `WR_OUTSTANDING`.
+- **R channel (until v2.4):** RREADY is chosen combinationally by the incoming RID (`m_axi_rid_i` ->
+  `m_axi_rready_o`). This does not follow the AXI rule of no combinational paths between interface inputs and
+  outputs, and the path uses the input and output timing budgets in one cycle. Put a register slice on the R channel
+  in the interconnect (most fabrics have one) and do not combine G2D's RREADY with a slave that derives RID from
+  RREADY in the same cycle. v2.4 adds the slice inside G2D (OPEN_QUESTIONS Q-RTL-1, docs/v2.3 D-11).
 - G2D expects normal memory (no side effects) for every buffer it reads or writes. `ADDR_WIN_LO` / `ADDR_WIN_HI`
   restrict every access to a window (a draw outside it is rejected before it starts).
 - **Attributes** (CSR `MEM_ATTR`): AxCACHE, AxPROT, AxQOS per channel. Reset: AxCACHE = 0011 (normal
   non-cacheable bufferable), AxPROT = 0, AxQOS = 0. Set them for the system's coherency / security / QoS scheme.
+  AxPROT = 0 is unprivileged **Secure** data (the fixed value of v1.0 .. v1.8, kept as the reset value), and any
+  software that reaches the configuration port can change it. In a TrustZone SoC, put the configuration port in
+  the Secure world, or have the interconnect force AxPROT[1] = 1 (Non-secure) on the GPU's master port; otherwise
+  a Non-secure driver can make the GPU issue Secure accesses. A Non-secure reset value and a lock bit are
+  candidates for a later version (docs/REVIEW_2026-11-26.md N-1).
   G2D is not cache-coherent: software cleans and invalidates CPU caches around GPU accesses (the driver's HAL).
 - **Throttle** (CSR `MEM_QOS`, `spec/arch.md` §4.2.1): maximum read / write bursts outstanding and a minimum gap
   between burst requests per channel. Use it when the GPU must leave bandwidth to another master, e.g. a display

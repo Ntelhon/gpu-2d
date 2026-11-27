@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>G2D in a system</title>
+<style>
+  body { margin: 0; color: #132d3d; background: #ffffff; font: 16px "DejaVu Sans", sans-serif; }
+  main { margin: auto; max-width: 860px; padding: 20px; }
+  .viewport { overflow-x: auto; }
+  svg { display: block; width: 800px; min-width: 800px; height: auto; }
+  .node { fill: #ffffff; stroke: #486474; stroke-width: 1.4; }
+  .engine { fill: #eaf4f7; stroke: #137181; stroke-width: 1.6; }
+  .boundary { fill: #f3f7f9; stroke: #486474; stroke-dasharray: 5 4; stroke-width: 1.2; }
+  .connection { fill: none; stroke: #486474; stroke-width: 1.5; }
+  .name { fill: #132d3d; font-family: "DejaVu Sans", sans-serif; font-weight: 600; font-size: 16px; }
+  .name.compact { font-size: 14px; }
+  .description { fill: #486474; font-family: "DejaVu Sans", sans-serif; font-size: 13px; }
+  .wire { fill: #132d3d; font-family: "DejaVu Sans Mono", monospace; font-size: 12px; }
+  .zone { fill: #486474; font-family: "DejaVu Sans Mono", monospace; font-weight: 700; font-size: 11px; letter-spacing: 1.1px; }
+</style>
+</head>
+<body>
+<main>
+<h1>G2D in a system</h1>
+<div class="viewport">
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="412" viewBox="0 0 800 412"
+     role="img" aria-labelledby="soc-context-title soc-context-desc">
+  <title id="soc-context-title">G2D in a system</title>
+  <desc id="soc-context-desc">The host reaches system memory and the G2D configuration slave, G2D reaches the same memory with its AXI4 master, and the interrupt and optional display controller stay outside the IP boundary.</desc>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto-start-reverse" viewBox="0 0 7 7">
+      <path d="M0 0 L7 3.5 L0 7 Z" fill="#486474"/>
+    </marker>
+  </defs>
+  <rect width="800" height="412" fill="#ffffff"/>
+  <rect class="boundary" x="320" y="124" width="204" height="156" rx="6"/>
+  <text class="zone" x="336" y="149">G2D IP BOUNDARY</text>
+
+  <line class="connection" x1="148" y1="208" x2="180" y2="208" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <line class="connection" x1="300" y1="208" x2="336" y2="208" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <line class="connection" x1="508" y1="208" x2="588" y2="208" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <line class="connection" x1="422" y1="168" x2="422" y2="88" marker-end="url(#arrow)"/>
+  <line class="connection" x1="682" y1="248" x2="682" y2="328" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <line class="connection" x1="682" y1="88" x2="682" y2="168" marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <path class="connection" d="M82 248 V288 Q82 296 90 296 H612 Q620 296 620 288 V248"
+        marker-end="url(#arrow)" marker-start="url(#arrow)"/>
+  <rect x="216" y="302" width="88" height="14" fill="#ffffff"/>
+  <text class="wire" x="217" y="313">CPU MEMORY</text>
+  <rect x="434" y="100" width="52" height="14" fill="#ffffff"/>
+  <text class="wire" x="435" y="111">irq_o</text>
+  <rect x="531" y="184" width="42" height="14" fill="#ffffff"/>
+  <text class="wire" x="532" y="195">AXI4</text>
+
+  <rect class="node" x="16" y="168" width="132" height="80" rx="6"/>
+  <text class="name" x="82" y="201" text-anchor="middle">Host CPU</text>
+  <text class="description" x="82" y="224" text-anchor="middle">Application / driver</text>
+
+  <rect class="node" x="180" y="168" width="120" height="80" rx="6"/>
+  <text class="name compact" x="240" y="201" text-anchor="middle">Configuration</text>
+  <text class="description" x="240" y="224" text-anchor="middle">System bus</text>
+
+  <rect class="engine" x="336" y="168" width="172" height="80" rx="6"/>
+  <text class="name" x="422" y="201" text-anchor="middle">2D / 2.5D engine</text>
+  <text class="description" x="422" y="224" text-anchor="middle">CSRs and rendering core</text>
+
+  <rect class="node" x="336" y="24" width="172" height="64" rx="6"/>
+  <text class="name compact" x="422" y="62" text-anchor="middle">Interrupt controller</text>
+
+  <rect class="node" x="588" y="168" width="188" height="80" rx="6"/>
+  <text class="name" x="682" y="201" text-anchor="middle">Memory fabric</text>
+  <text class="description" x="682" y="224" text-anchor="middle">SoC address routing</text>
+
+  <rect class="node" x="588" y="328" width="188" height="64" rx="6"/>
+  <text class="name" x="682" y="355" text-anchor="middle">System memory</text>
+  <text class="description" x="682" y="377" text-anchor="middle">Commands, inputs, targets</text>
+
+  <rect class="node" x="588" y="24" width="188" height="64" rx="6"/>
+  <text class="name" x="682" y="51" text-anchor="middle">Display controller</text>
+  <text class="description" x="682" y="73" text-anchor="middle">Optional system consumer</text>
+</svg>
+</div>
+</main>
+</body>
+</html>

@@ -4,23 +4,26 @@
 # keyboard in the board's "USB HID" port, a VGA monitor on the VGA port. Runs on the machine the board is connected
 # to, from the unpacked DOOM package (make doom-package). Writes logs to ./results_doom/.
 #
-#   ./run_doom.sh [--no-program] [--uart /dev/ttyUSBx] [--jtag-khz 8000] [--kill-hw-server] [--no-term]
+#   ./run_doom.sh [--program] [--uart /dev/ttyUSBx] [--jtag-khz 8000] [--kill-hw-server] [--no-term]
 #
-# Steps: program the FPGA (Vivado hardware manager), load doom.board.bin (the program) and doom_wad.bin (the WAD
+# Steps: with --program, program the FPGA (Vivado hardware manager; without it, the default since 2026-11-23, the FPGA
+# must already hold the package's bitstream; --no-program is still accepted and does nothing), load doom.board.bin
+# (the program) and doom_wad.bin (the WAD
 # with a 16-byte header, at 0xA000_0000) over JTAG with OpenOCD in CRC-checked chunks, start the program, then attach
 # a terminal to the UART (log + keys; quit with Ctrl-]). The UART shows DOOM's start messages, the LLC setting and the
 # frame rate. Keys: the USB keyboard (Ctrl fire, Space use, Shift run, Alt strafe, arrows, Esc menu, Enter, F1..F12,
 # 1..7 weapons, , . strafe); without a keyboard the terminal's keys work too (w a s d / arrows, f fire, e use,
 # Enter, Esc; a key is released 150 ms after its last repeat).
 # Board switches: SW1..SW0 = 0 (passive boot), SW5..SW2 not all 0 (fan), SW7 = 0. If the UART stays silent, press
-# CPU_RESET and re-run with --no-program.
+# CPU_RESET and re-run (without --program).
 set -uo pipefail
 cd "$(dirname "$0")"
 
-PROGRAM=1; UART=""; JTAG_KHZ=8000; KILL_HWS=0; TERM_ON=1
+PROGRAM=0; UART=""; JTAG_KHZ=8000; KILL_HWS=0; TERM_ON=1
 while [ $# -gt 0 ]; do
   case "$1" in
-    --no-program) PROGRAM=0 ;;
+    --program) PROGRAM=1 ;;
+    --no-program) PROGRAM=0 ;;   # the default; kept so older command lines still work
     --uart) UART=$2; shift ;;
     --jtag-khz) JTAG_KHZ=$2; shift ;;
     --kill-hw-server) KILL_HWS=1 ;;
@@ -44,7 +47,7 @@ done
 
 if [ $PROGRAM = 1 ]; then
   step "program FPGA with $BIT"
-  command -v vivado >/dev/null || { echo "vivado not in PATH: program the bitstream yourself and use --no-program"; exit 2; }
+  command -v vivado >/dev/null || { echo "vivado not in PATH: program the bitstream yourself and run without --program"; exit 2; }
   hws_before=$(pgrep -x hw_server)
   vivado -mode batch -nojournal -log $RES/program.log -source program.tcl -tclargs "$BIT" >/dev/null 2>&1 || true
   grep -q G2D_PROGRAM_DONE $RES/program.log || { echo "programming failed, see $RES/program.log"; exit 1; }
@@ -77,7 +80,7 @@ timeout 3600 "$OPENOCD" -c "set JTAG_KHZ $JTAG_KHZ" -f openocd/openocd_g2d.tcl \
 rc=$?
 grep "load_verified:" $RES/openocd.log | tee -a $RES/run.txt
 [ $rc = 0 ] && [ "$(grep -c 'load_verified: .* 0 bad' $RES/openocd.log)" = 2 ] || {
-  echo "OpenOCD load failed (rc $rc), see $RES/openocd.log; press CPU_RESET and re-run with --no-program"; exit 1; }
+  echo "OpenOCD load failed (rc $rc), see $RES/openocd.log; press CPU_RESET and re-run without --program"; exit 1; }
 step "DOOM is running (VGA monitor, USB keyboard in the HID port)"
 if [ $TERM_ON = 1 ]; then
   echo "UART terminal: DOOM's messages below; keys typed here go to DOOM too. Quit: Ctrl-]"

@@ -5,7 +5,10 @@
  * the GPU command stream for replay on the RTL (SYS-06).
  *
  *   lvgl_demo DEMO W H FRAMES OUT_PREFIX DUMP_EVERY
- *     DEMO: widgets | benchmark | vector | formats;  dumps OUT_PREFIX_<frame>.raw every DUMP_EVERY frames and at the end
+ *     DEMO: widgets | benchmark | vector | formats | panel | showcase;  dumps OUT_PREFIX_<frame>.raw every DUMP_EVERY
+ *     frames and at the end
+ *   showcase (vg builds, 640 x 480): the G2D feature showcase (docs/SHOWCASE.md); the pages change every 8 s of
+ *     simulated time, or G2D_SHOWCASE_PAGE=<0..4> shows one page. A VGLite error ends the program with exit code 3.
  *   G2D_FB_INFO=<file>: writes the frame buffer's address, stride and size (v1.2, FPGA VGA demo)
  *
  * Time is simulated (lv_tick_set_cb): every frame advances 33 ms, so both builds see identical states.
@@ -19,6 +22,10 @@
 #include <string.h>
 
 #include "lvgl.h"
+#include "control_panel.h"
+#if G2D_SHOWCASE
+#include "showcase.h"
+#endif
 #include "demos/lv_demos.h"
 #if LV_USE_DRAW_VG_LITE
 #include "vg_lite.h"
@@ -35,11 +42,48 @@ static uint8_t *g_frame;      /* last flushed frame, tightly packed */
 static int32_t g_w, g_h;
 static uint32_t g_bpp;
 
+#if G2D_SHOWCASE
+static int g_showcase;        /* showcase mode: the demo areas are drawn into the rendered frame in flush_cb */
+static int g_direct;          /* G2D_SHOWCASE_DIRECT=1: as on the board (showcase_chs.c): LVGL DIRECT mode, only the
+                                 changed areas repainted, the demo areas drawn after lv_refr_now */
+static uint32_t g_page_ms;
+static int g_sc_err;
+static void *g_disp;          /* DIRECT mode: the display buffer the GPU copies the finished frame into */
+
+static void showcase_flush(lv_display_t *disp, uint8_t *px)
+{
+    vg_lite_buffer_t fb;
+    const char *where;
+    int e;
+    memset(&fb, 0, sizeof fb);
+    fb.width = g_w;
+    fb.height = g_h;
+    fb.stride = (int32_t)lv_draw_buf_width_to_stride((uint32_t)g_w, lv_display_get_color_format(disp));
+    fb.format = g_bpp == 2 ? VG_LITE_BGR565 : VG_LITE_BGRA8888;
+    fb.memory = px;
+    fb.address = (uint32_t)(uintptr_t)px;        /* identity mode: GPU address = pointer (below 4 GB) */
+    e = showcase_draw(&fb, g_page_ms, &where);
+    if (e && !g_sc_err) {
+        fprintf(stderr, "showcase page %d at %u ms: vg_lite error %d in %s\n", showcase_page(), (unsigned)g_page_ms, e,
+                where);
+        g_sc_err = e;
+    }
+}
+#endif
+
 static void flush_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *px)
 {
     int32_t y, w = lv_area_get_width(area);
     uint32_t stride = lv_draw_buf_width_to_stride((uint32_t)g_w, lv_display_get_color_format(disp));
     /* full render mode: px is the whole frame with the draw buffer's stride */
+#if G2D_SHOWCASE
+    if (g_direct) {             /* DIRECT mode: the buffer is the frame; copied whole after the demo areas */
+        lv_display_flush_ready(disp);
+        return;
+    }
+    if (g_showcase)
+        showcase_flush(disp, px);
+#endif
     for (y = area->y1; y <= area->y2; y++)
         memcpy(g_frame + ((size_t)y * (size_t)g_w + (size_t)area->x1) * g_bpp,
                px + (size_t)(y - area->y1) * stride, (size_t)w * g_bpp);
@@ -116,13 +160,24 @@ int main(int argc, char **argv)
     void *buf;
     uint32_t stride, size;
     if (argc != 7) {
-        fprintf(stderr, "usage: %s widgets|benchmark|vector|formats W H FRAMES OUT_PREFIX DUMP_EVERY\n", argv[0]);
+        fprintf(stderr, "usage: %s widgets|benchmark|vector|formats|panel|showcase W H FRAMES OUT_PREFIX DUMP_EVERY\n",
+                argv[0]);
         return 2;
     }
     g_w = atoi(argv[2]);
     g_h = atoi(argv[3]);
     frames = atoi(argv[4]);
     every = atoi(argv[6]);
+    int panel = !strcmp(argv[1], "panel");
+    if ((panel || !strcmp(argv[1], "showcase")) && (g_w != 640 || g_h != 480)) {
+        fprintf(stderr, "%s requires a 640 x 480 display\n", argv[1]);
+        return 2;
+    }
+#if G2D_SHOWCASE
+    g_showcase = !strcmp(argv[1], "showcase");
+    g_direct = g_showcase && getenv("G2D_SHOWCASE_DIRECT") != NULL;
+    const char *fixed_page = getenv("G2D_SHOWCASE_PAGE");
+#endif
     mallopt(M_MMAP_THRESHOLD, 1 << 30);    /* heap blocks stay in the brk heap, below 4 GB */
 #if LV_USE_DRAW_VG_LITE
     setenv("G2D_MODEL_IDENTITY", "1", 1);
@@ -142,13 +197,25 @@ int main(int argc, char **argv)
     g_bpp = lv_color_format_get_size(lv_display_get_color_format(disp));
     stride = lv_draw_buf_width_to_stride((uint32_t)g_w, lv_display_get_color_format(disp));
     size = stride * (uint32_t)g_h;
-    buf = aligned_alloc(LV_DRAW_BUF_ALIGN, (size + LV_DRAW_BUF_ALIGN - 1) / LV_DRAW_BUF_ALIGN * LV_DRAW_BUF_ALIGN);
+    if (posix_memalign(&buf, LV_DRAW_BUF_ALIGN, size) != 0)
+        buf = NULL;
     g_frame = calloc((size_t)g_w * (size_t)g_h, g_bpp);
     if (!buf || !g_frame || (uintptr_t)buf + size > ((uint64_t)1 << 32)) {
         fprintf(stderr, "frame buffer not below 4 GB\n");
         return 1;
     }
-    lv_display_set_buffers(disp, buf, NULL, size, LV_DISPLAY_RENDER_MODE_FULL);
+#if G2D_SHOWCASE
+    if (g_direct) {
+        if (posix_memalign(&g_disp, LV_DRAW_BUF_ALIGN, size) != 0 || (uintptr_t)g_disp + size > ((uint64_t)1 << 32)) {
+            fprintf(stderr, "display buffer not below 4 GB\n");
+            return 1;
+        }
+        memset(g_disp, 0, size);
+        lv_display_set_buffers(disp, buf, NULL, size, LV_DISPLAY_RENDER_MODE_DIRECT);
+    }
+    else
+#endif
+        lv_display_set_buffers(disp, buf, NULL, size, LV_DISPLAY_RENDER_MODE_FULL);
     if (getenv("G2D_FB_INFO")) {   /* v1.2: where the frame lives (GPU address in identity mode), for the VGA demo */
         FILE *fi = fopen(getenv("G2D_FB_INFO"), "w");
         if (fi) {
@@ -159,7 +226,23 @@ int main(int argc, char **argv)
     }
     lv_display_set_flush_cb(disp, flush_cb);
 
-    if (!strcmp(argv[1], "widgets"))
+    if (panel)
+        control_panel_create(lv_screen_active());
+#if G2D_SHOWCASE
+    else if (g_showcase) {
+        int e = showcase_create();
+        if (e) {
+            fprintf(stderr, "showcase_create: vg_lite error %d\n", e);
+            return 3;
+        }
+        if (getenv("G2D_SHOWCASE_CHECK"))     /* the board's check frames (showcase_chs.c) */
+            showcase_set_status(SC_CHECK_STATUS);
+        else
+            showcase_set_status(g_bpp == 2 ? "G2D 2D / 2.5D GPU  |  640 x 480 RGB565  |  golden model (host)"
+                                           : "G2D 2D / 2.5D GPU  |  640 x 480 ARGB8888  |  golden model (host)");
+    }
+#endif
+    else if (!strcmp(argv[1], "widgets"))
         lv_demo_widgets();
     else if (!strcmp(argv[1], "benchmark"))
         lv_demo_benchmark();
@@ -177,8 +260,44 @@ int main(int argc, char **argv)
         fprintf(stats, "frame busy_cycles draws pixels_out rd_beats wr_beats rd_stall wr_stall\n");
     for (i = 1; i <= frames; i++) {
         g_ms += 33;
+        if (panel)
+            control_panel_update(g_ms);
+#if G2D_SHOWCASE
+        if (g_showcase) {
+            int page = fixed_page ? atoi(fixed_page) : (int)((g_ms / SC_PAGE_MS) % SC_PAGES);
+            showcase_set_page(page);
+            g_page_ms = fixed_page ? g_ms : g_ms % SC_PAGE_MS;
+            showcase_update(g_page_ms);
+            if (!g_direct)
+                lv_obj_invalidate(lv_screen_active());   /* FULL mode: the whole frame every time (demo areas in flush) */
+        }
+#endif
         lv_timer_handler();
         lv_refr_now(disp);
+#if G2D_SHOWCASE
+        if (g_direct) {             /* as the board's present(): the frame copied by the GPU into a display buffer */
+            vg_lite_buffer_t src, dst;
+            int e;
+            showcase_flush(disp, buf);
+            memset(&src, 0, sizeof src);
+            src.width = g_w;
+            src.height = g_h;
+            src.stride = (int32_t)stride;
+            src.format = g_bpp == 2 ? VG_LITE_BGR565 : VG_LITE_BGRA8888;
+            dst = src;
+            src.memory = buf;
+            src.address = (uint32_t)(uintptr_t)buf;
+            dst.memory = g_disp;
+            dst.address = (uint32_t)(uintptr_t)g_disp;
+            if ((e = showcase_present(&dst, &src)) != 0 && !g_sc_err) {
+                fprintf(stderr, "showcase page %d: vg_lite error %d in the frame copy\n", showcase_page(), e);
+                g_sc_err = e;
+            }
+            for (int y = 0; y < g_h; y++)
+                memcpy(g_frame + (size_t)y * (size_t)g_w * g_bpp, (uint8_t *)g_disp + (size_t)y * stride,
+                       (size_t)g_w * g_bpp);
+        }
+#endif
 #if LV_USE_DRAW_VG_LITE
         if (stats && (vg_lite_finish(), g2d_hal_perf(cur))) {   /* per-frame GPU work (live RTL backend) */
             int k;
@@ -195,6 +314,10 @@ int main(int argc, char **argv)
     }
     if (stats)
         fclose(stats);
+#if G2D_SHOWCASE
+    if (g_sc_err)
+        return 3;
+#endif
     lv_deinit();
 #if LV_USE_DRAW_VG_LITE
     vg_lite_close();

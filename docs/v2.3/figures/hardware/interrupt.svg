@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 242" width="860" height="242" role="img" aria-labelledby="interrupt-title interrupt-desc">
+<title id="interrupt-title">Logical generation of irq_o</title>
+<desc id="interrupt-desc">Hardware events set sticky status, then enable, mode and polarity select irq_o.</desc>
+<defs>
+<marker id="end" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#486474"/></marker>
+<marker id="start" viewBox="0 0 8 8" refX="0" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M8,0 L0,4 L8,8 Z" fill="#486474"/></marker>
+</defs>
+<style>
+text {font-family:"DejaVu Sans",sans-serif; font-size:14px; fill:#132d3d}
+.heading {font-size:15px;font-weight:700}
+.mono {font-family:"DejaVu Sans Mono",monospace;font-size:13px;fill:#486474}
+.eyebrow {font-size:13px; fill:#486474; font-weight:700; letter-spacing:1px}
+.muted {font-size:13px; fill:#486474}
+.label {font-size:13px; fill:#486474}
+</style>
+<rect width="860" height="242" fill="#ffffff"/>
+<path d="M162,111 L206,111" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M376,111 L420,111" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M572,111 L615,111" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M766,111 L840,111" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<rect x="12" y="45" width="150" height="132" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="87.0" y="89.0" text-anchor="middle" class="heading">Event conditions</text>
+<text x="87.0" y="107.0" text-anchor="middle" class="mono">Fence with IRQ</text>
+<text x="87.0" y="125.0" text-anchor="middle" class="mono">Error event</text>
+<text x="87.0" y="143.0" text-anchor="middle" class="mono">Enter idle</text>
+<rect x="206" y="45" width="170" height="132" rx="5" fill="#eaf4f7" stroke="#137181"/>
+<text x="291.0" y="98.0" text-anchor="middle" class="heading">Sticky bits</text>
+<text x="291.0" y="116.0" text-anchor="middle" class="mono">IRQ_STATUS</text>
+<text x="291.0" y="134.0" text-anchor="middle" class="mono">W1C acknowledge</text>
+<rect x="420" y="45" width="152" height="132" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="496.0" y="98.0" text-anchor="middle" class="heading">Mask sources</text>
+<text x="496.0" y="116.0" text-anchor="middle" class="mono">IRQ_ENABLE</text>
+<text x="496.0" y="134.0" text-anchor="middle" class="mono">Enabled pending bits</text>
+<rect x="615" y="45" width="151" height="132" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="690.5" y="98.0" text-anchor="middle" class="heading">Register / select</text>
+<text x="690.5" y="116.0" text-anchor="middle" class="mono">Level or pulse</text>
+<text x="690.5" y="134.0" text-anchor="middle" class="mono">Invert if low-active</text>
+<text x="804" y="96" text-anchor="middle" class="label">irq_o</text>
+<text x="12" y="213" text-anchor="start" class="muted">All signal generation is on clk_i. The external interrupt-controller crossing is system dependent.</text>
+</svg>

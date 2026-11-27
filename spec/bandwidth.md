@@ -164,3 +164,32 @@ Conclusions:
 5. Bus occupancy: the widgets frame at dw64 moves 1.59 M beats (0.71 M read + 0.88 M write) in 1.94 M busy
    cycles, i.e. the 64-bit port carries a beat in 82 % of the cycles summed over both channels: the frame is
    mostly bandwidth-bound, as the §2 model assumes.
+
+### 8.1 Re-measure of the v2.3 RTL (2026-11-26)
+
+The v2.3 RTL (branch `v2.3-asic`: AXI read input slice + two-step burst splitter, `g2d_grad` input register,
+`g2d_dst_rd` span slice) against `main` v2.2 at 4d3cd6d, same day, same scripts (`make live-perf` and
+`scripts/perf_lvgl.py`, prf02 at DATA_W 64). Busy cycles:
+
+| Workload | Config | Profile | v2.2 | v2.3 | Change |
+|---|---|---|---|---|---|
+| Widgets first frame | dw64 | ideal | 1 940 624 | 1 948 467 | +0.40 % |
+| Widgets first frame | dw64 | lat90 | 1 999 199 | 2 006 765 | +0.38 % |
+| Widgets first frame | dw128 | lat90 | 3 683 312 | 3 744 944 | +1.67 % |
+| Widgets first frame | dw128o8 | lat90 | 1 733 107 | 1 734 821 | +0.10 % |
+| Benchmark mean (150 frames) | dw64 | ideal | 849 979 | 850 804 | +0.10 % |
+| Benchmark mean | dw64 | lat90 | 856 481 | 857 316 | +0.10 % |
+| Benchmark mean | dw128 | lat40 | 1 138 652 | 1 155 554 | +1.48 % |
+| Benchmark mean | dw128 | lat90 | 2 103 397 | 2 152 012 | +2.31 % |
+| Benchmark mean | dw128o8 | lat90 | 618 950 | 618 941 | 0.00 % |
+
+Read and write beats are identical in both trees for every row (same traffic; the change is latency only).
+The largest cost (+2.3 %) is in the `dw128` test configuration, whose 4 outstanding reads make it
+latency-bound (§8 conclusion 3); the recommended configurations lose at most 0.4 %. prf02 (image paths
+against tiled blits) passes on both trees with the same bounds: v2.3 at 90-cycle latency gives blit
+rotated 0.864 px/clk, rotated45 0.895, perspective 0.834 (v2.2: 0.864, 0.894, 0.833; bounds 0.85 / 0.85 / 0.80),
+path / blit 1.008–1.056.
+
+The benchmark numbers of both trees are lower than the 2026-10-17 table above (dw64 lat90 mean 0.86 M against
+1.02 M) because the workload changed since then (34 draws per frame on average now, 76 then), not because of
+the RTL. The widgets frame (284 draws in both) is within 0.7 % of the October table.

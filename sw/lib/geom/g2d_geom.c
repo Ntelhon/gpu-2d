@@ -1089,6 +1089,18 @@ static int blit_setup(const double m[3][3], const g2d_rect_t *src, const g2d_rec
       s = dmax(s, fabs(inv[2][0] * px + inv[2][1] * py + inv[2][2]));
     }
     if (s == 0.0) return G2D_GEOM_EMPTY;
+    /* The w row is s1.30. With s from the corners alone, a strong perspective far from the target origin can leave
+       |g|, |h| or |i| >= 2 (the w of pixel (0, 0) is not bounded by the corners'). The hardware result is exact for
+       any coefficients (rendering.md §7.1), so s is then raised just enough for the row to fit (max |w row| / s =
+       1.999, the smallest such s keeps the most precision in the u and v rows); every other case keeps the corner s
+       and its coefficients bit for bit. */
+    for (k = 0; k < 3; ++k) {
+      int32_t t;
+      if (to_fix(inv[2][k] / s, 1073741824.0, &t)) {
+        s = dmax(fabs(inv[2][0]), dmax(fabs(inv[2][1]), fabs(inv[2][2]))) / 1.999;
+        break;
+      }
+    }
     for (i = 0; i < 3; ++i)
       for (j = 0; j < 3; ++j) inv[i][j] = inv[i][j] / s;
     out->persp = 1;

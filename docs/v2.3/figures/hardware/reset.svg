@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 255" width="860" height="255" role="img" aria-labelledby="reset-title reset-desc">
+<title id="reset-title">Illustrative two-sample native core reset release</title>
+<desc id="reset-desc">Illustrative sampled release of rst_core_n on the second core clock edge.</desc>
+<defs>
+<marker id="end" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#486474"/></marker>
+<marker id="start" viewBox="0 0 8 8" refX="0" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M8,0 L0,4 L8,8 Z" fill="#486474"/></marker>
+</defs>
+<style>
+text {font-family:"DejaVu Sans",sans-serif; font-size:14px; fill:#132d3d}
+.heading {font-size:15px;font-weight:700}
+.mono {font-family:"DejaVu Sans Mono",monospace;font-size:13px;fill:#486474}
+.eyebrow {font-size:13px; fill:#486474; font-weight:700; letter-spacing:1px}
+.muted {font-size:13px; fill:#486474}
+.label {font-size:13px; fill:#486474}
+</style>
+<rect width="860" height="255" fill="#ffffff"/>
+<path d="M384,30 L384,202" fill="none" stroke="#a6bccc" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M524,30 L524,202" fill="none" stroke="#a6bccc" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M244,52 L308,52 Q314,52 314,58 L314,65 Q314,71 320,71 L378,71 Q384,71 384,65 L384,58 Q384,52 390,52 L448,52 Q454,52 454,58 L454,65 Q454,71 460,71 L518,71 Q524,71 524,65 L524,58 Q524,52 530,52 L588,52 Q594,52 594,58 L594,65 Q594,71 600,71 L658,71 Q664,71 664,65 L664,58 Q664,52 670,52 L728,52 Q734,52 734,58 L734,65 Q734,71 740,71 L804,71" fill="none" stroke="#132d3d" stroke-width="1.5"/>
+<path d="M244,127 L336,127 Q342.0,127 342,121 L342,114 Q342.0,108 348,108 L693,108 Q699.0,108 699,114 L699,121 Q699.0,127 705,127 L804,127" fill="none" stroke="#132d3d" stroke-width="1.5"/>
+<path d="M244,183 L518,183 Q524,183 524,177 L524,170 Q524,164 530,164 L693,164 Q699.0,164 699,170 L699,177 Q699.0,183 705,183 L804,183" fill="none" stroke="#132d3d" stroke-width="1.5"/>
+<text x="384" y="20" text-anchor="middle" class="label">Sample 1</text>
+<text x="524" y="20" text-anchor="middle" class="label">Sample 2</text>
+<text x="16" y="64" text-anchor="start" class="mono">clk_i</text>
+<text x="16" y="120" text-anchor="start" class="mono">rst_ni</text>
+<text x="16" y="176" text-anchor="start" class="mono">rst_core_n</text>
+<text x="699.0" y="200" text-anchor="middle" class="label">Async assert</text>
+<text x="16" y="235" text-anchor="start" class="muted">RST_STAGES=2, test_mode_i=0. Time spacing is illustrative.</text>
+</svg>

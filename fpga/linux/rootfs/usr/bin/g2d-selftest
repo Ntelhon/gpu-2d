@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0
+# G2D Linux self-test (make linux-image, docs/FPGA.md §6): loads the kernel driver, then runs the vg_lite drawing
+# sequence through /dev/g2d and compares its CRCs with the golden model's (expected.txt, written at build time).
+# Prints "G2D_LINUX_TEST PASS" or "G2D_LINUX_TEST FAIL ...", then "G2D_LINUX_TEST_END".
+D=/root/g2d
+end() { echo "G2D_LINUX_TEST $1"; echo "G2D_LINUX_TEST_END"; exit "$2"; }
+grep -q '^g2d ' /proc/modules || insmod "$D/g2d.ko" || end "FAIL insmod" 1
+i=0
+while [ ! -c /dev/g2d ] && [ $i -lt 5 ]; do sleep 1; i=$((i + 1)); done
+[ -c /dev/g2d ] || end "FAIL no /dev/g2d" 1
+dmesg | grep -i 'g2d' | tail -n 5
+grep -E '^ *[0-9]+:.*g2d' /proc/interrupts || echo "g2d: no interrupt line in /proc/interrupts"
+# shellcheck disable=SC2046
+"$D/g2d_linux_test" $(cat "$D/expected.txt") && end PASS 0
+end "FAIL test" 1

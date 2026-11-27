@@ -89,6 +89,131 @@ and the cache request queue `u_cache.g_mq[0].u_mq`: a ready / valid back-pressur
 of them fan-out buffers (`buf_1` / `buf_2` driving long wires at 1.0-2.4 ns per stage in the slow corner),
 32 ns from flip-flop to flip-flop in the slow corner.
 
+### v2.3 layout p23a (2026-11-24): defects 0-2 attacked
+
+Same floorplan and settings as p20e, from the v2.3 RTL (v2.1 sv2v fix for defect 0; `g2d_dst_rd` request register
+slice for defect 2, spec/arch.md) with the lessons of p20e as defaults of `scripts/asic_ihp.py pnr`: hold margin
+1.3 ns at the SRAM inputs, timing repair after global routing (`RUN_POST_GRT_RESIZER_TIMING`, hold margin 0.3 ns,
+setup margin 0.5 ns), detailed routing on 3 threads, the memory-heavy steps skipped (`HEAVY_STEPS`, now including
+`Magic.DRC` (killed at 13.9 GB here), `KLayout.DRC`, `Magic.SpiceExtraction`, `Netgen.LVS`). The synthesized netlist
+(s12) passed the gate-level `sys01` path streams before place and route.
+
+Command: `synth --tag s12 --period 10`, `pnr --tag p23a --from-synth s12 --period 20 --util 30 --density 35
+--io-frac 0.3`, `resume` after each container restart (the post-global-route design repair,
+`RepairDesignPostGRT`, 2 h+, was skipped after it was interrupted twice: slew / capacitance repair on placement
+estimates only), `final --tag p23a` (LibreLane's copy of the views filled the disk), `sta --tag p23a --period 20`.
+
+| Corner | Core setup slack | Core fmax (p20e) | All-paths fmax (p20e) | Hold (p20e) | Reset recovery |
+|---|---|---|---|---|---|
+| Typical 1.20 V 25 C | +5.02 ns | **66.8 MHz** (50.4) | 36.2 MHz (36.8) | **met, +0.385 ns** (-0.32) | +9.4 ns |
+| Slow 1.08 V 125 C | -4.05 ns | **41.6 MHz** (31.3) | 32.5 MHz (31.3) | **met, +0.626 ns** (-0.34) | +9.8 ns |
+| Fast 1.32 V -40 C | +10.19 ns | **101.9 MHz** (78.2) | 38.0 MHz (38.3) | **met, +0.222 ns** (-0.31) | +9.1 ns |
+
+| Item | p23a | p20e |
+|---|---|---|
+| Standard cells | 647 754 (57 900 flip-flops, 125 269 timing-repair buffers, 1 hold buffer after routing) | 638 371 |
+| Detailed-routing DRC | 0 | 0 |
+| GDS XOR (KLayout vs Magic stream-out) | 0 differences | not run |
+| Antenna-rule nets | 3771 | 1637 |
+| Max slew / cap / fan-out violations (typical, LibreLane checker) | 36 190 / 1538 / 4848 | not reported |
+| Wire length | 42.8 m | 42.7 m |
+
+Slow-corner critical path now: the AXI read engine's burst splitter, `u_axi.u_rd` `cur_q` / `rem_q` -> burst size
+and end address (33-bit adder) -> address-window compare -> `issue` -> write of the per-client burst FIFO
+`g_meta[4]`, 23.5 ns flip-flop to flip-flop in the slow corner, with `buf_1` fan-out stages at 1.0-2.5 ns.
+
+Status of the defects below: **0 fixed** (gate-level `sys01` passes on the s12 and the routed p23a netlists), **1 fixed** (hold met in all corners), **2 improved, not closed** (slow corner 31.3 ->
+41.6 MHz; needs a register stage in the read splitter and another layout), 3 worse (3771 nets), 4 and 5 still open
+(DRC / LVS / extraction need more than 15 GB; XOR now 0). The register stage is in the v2.3 second RTL round. Its layout p23b
+(next section) closes p23a's splitter path, which takes the slow corner to 45.3 MHz. Defect 2 is still open; defect 3
+improves to 3255 nets.
+
+### v2.3 layout p23b (2026-11-25 .. 26): second RTL round
+
+RTL: register slices per client and a two-step burst splitter in `g2d_axi_rd`, an input register in `g2d_grad`,
+a span register slice in `g2d_dst_rd` (spec/arch.md). Flow: as p23a, plus `--exclude-cell sg13g2_buf_1` (no 1x
+buffers in place and route). Synthesis s13: 512 509 cells (the 131 SRAM macros included), 7.58 mm2 standard-cell area
+(Yosys has no area for the SRAM macros, "area for cell type RM_IHPSG13_... is unknown", so they add 0; s12 by the
+same flow: 508 577 cells, 7.51 mm2). The synthesized netlist s13 passed the gate-level `test_gls_top` and `test_gls_sys`.
+
+Command: `synth --tag s13 --period 10`, `pnr --tag p23b --from-synth s13 --period 20 --util 30 --density 35
+--io-frac 0.3`. Then the restarts:
+- `RepairDesignPostGRT` stalled for more than 80 min at 11.7 GB and was killed; `resume` from `Odb.DiodesOnPorts`
+  skips it, as in p23a.
+- The container restarted during detailed routing; `resume` restarted detailed routing.
+- The disk filled at RCX; prune, then `resume` from RCX.
+- LibreLane's final copy filled the disk; `final --tag p23b`.
+
+Signoff: `sta --tag p23b --period 20`. Wall time 24.5 h (2026-11-25 11:03 to 11-26 11:33, including the stall and
+the restarts).
+
+| Corner | Core setup slack | Core fmax (p23a) | All-paths fmax (p23a) | Hold (p23a) | Reset recovery |
+|---|---|---|---|---|---|
+| Typical 1.20 V 25 C | +6.01 ns | **71.5 MHz** (66.8) | 37.8 MHz (36.2) | met, +0.245 ns (+0.385) | +9.2 ns |
+| Slow 1.08 V 125 C | -2.05 ns | **45.3 MHz** (41.6) | 35.4 MHz (32.5) | met, +0.457 ns (+0.626) | +9.4 ns |
+| Fast 1.32 V -40 C | +10.44 ns | **104.6 MHz** (101.9) | 38.8 MHz (38.0) | met, +0.074 ns (+0.222) | +9.0 ns |
+
+| Item | p23b | p23a |
+|---|---|---|
+| Standard cells | 656 322 (58 751 flip-flops, 129 117 timing-repair buffers, 640 plain buffers, no `buf_1`) | 647 754 |
+| Detailed-routing DRC | 0 | 0 |
+| GDS XOR (KLayout vs Magic stream-out) | 0 differences | 0 |
+| Antenna-rule nets | 3255 | 3771 |
+| Max slew / cap / fan-out violations (typical, LibreLane checker) | 39 641 / 1405 / 4988 | 36 190 / 1538 / 4848 |
+| Wire length | 43.2 m | 42.8 m |
+
+The AXI read splitter is no longer critical. The new slow-corner critical path (-2.05 ns) runs from a
+rasterizer flip-flop through the edge arithmetic and the winding accumulator (`u_raster.u_acc`) to a CSR flip-flop.
+It carries **11 hold-delay cells** (`dlygate4sd3`, 0.63-0.86 ns each, 7.6 ns in total). They come from the hold
+repair before routing, which uses a 1.3 ns margin at SRAM inputs and 0.3 ns elsewhere. These cells sit on nets that
+the setup-critical path shares with short paths into the accumulator SRAMs. Without them the path would have about
+5.5 ns of slack. The next paths are raster SRAM to SRAM (`u_sbuf`, -1.92 ns) and raster SRAM to flip-flop
+(`u_ebuf`), followed by the texture cache.
+
+Defect 2 is **improved again, not closed** (slow corner 31.3 -> 41.6 -> 45.3 MHz; typical and fast meet 50 MHz).
+Analysis of **all** 250 failing flip-flop / SRAM paths of the slow corner (OpenSTA on the routed netlist and its
+parasitics, 2026-11-26). For each path we counted how many delay cells must go to recover the violation plus
+0.2 ns. We then checked that the hold slack through those cells stays above 0.1 ns. One `dlygate4sd3` adds
+0.29 / 0.42 / 0.65 ns in the fast / typical / slow corner.
+
+| Group | Paths | Worst slack | Fixed without the extra delay cells? |
+|---|---|---|---|
+| Delay cells on the path, removable for hold in all corners | 225 | -2.05 ns | yes |
+| Register block -> `u_state`, 2 delay cells each | 5 | -1.12 ns | no: needed for hold in the fast corner (typical would allow it) |
+| Rasterizer edge SRAM (`u_ebuf`) -> rasterizer flip-flop, and one `u_xform` path | 20 | **-1.74 ns** | no: logic only, without delay cells |
+
+- **The extra delay cells come from the hold repair before routing.** Only 29 of the 180 delay cells on these paths
+  serve SRAM pins. Through all 180 the routed hold slack is above 0.3 ns in every corner, so the repair before
+  routing was pessimistic.
+- **A flow-only round cannot reach 50 MHz.** Fewer delay cells (smaller SRAM hold margin, hold repair on routed
+  wires or only at SRAM pins) would leave the 20 logic-only paths, about 46 MHz in the slow corner.
+- **The worst logic-only path** has 6.6 ns of SRAM read time (slow corner), then about 14.5 ns of single-strength
+  gates through the edge arithmetic. Upsizing them might gain 1-2 ns (unverified).
+- **The sure fix is in the RTL:** a register after the edge-buffer read in `g2d_raster`. Deferred to the next
+  version (user, 2026-11-26).
+
+Antenna-rule nets: 3255 in the final metrics (p23a 3771); the antenna check after routing lists 5800 pins:
+
+| Ratio to the limit | Pins |
+|---|---|
+| under 1.5x | 3880 |
+| 1.5-3x | 1498 |
+| 3-10x | 411 |
+| over 10x | 11 |
+
+- **By layer:** Metal3 2455, Metal4 2147, Metal2 788, Metal5 249, TopMetal1 161.
+- **By driver:** 67 are AXI input ports, 580 are wires into hold-delay cells, 1289 are fan-out buffers.
+- **Why:** antenna repair runs only during global routing (3 iterations, 10 % margin), whose wire estimates are
+  shorter than the detailed routes. The repair after detailed routing (`DRT_ANTENNA_REPAIR_ITERS`) is off, because it
+  needs more than 15 GB.
+- **Within 15 GB:** a larger global-routing margin and more iterations (most pins are barely over the limit),
+  `DIODE_ON_PORTS` for the input ports, and fewer hold-delay cells.
+- **Proper fix:** antenna repair after detailed routing on a larger machine.
+
+The "all paths" figures stay at 35-39 MHz because of the template's 60 % I/O budget (the layout uses 30 %) and the
+combinational AXI `RID` -> `RREADY` path (docs/OPEN_QUESTIONS.md Q-RTL-1).
+
+
 ### Known defects of the reference layout
 
 | # | Defect | Effect | Cause | Fix |
@@ -134,10 +259,26 @@ place_macros`, logs under `build/asic/ihp`):
 A full place-and-route attempt is about 9.5 hours. The container restarted three times during the work (about
 every 10-14 hours); `asic_ihp.py resume` continues from the last finished step and `prune` keeps the disk usable.
 
+Lessons of p23a (v2.3), on the same machine:
+- The cloud container is reclaimed when its session is idle with no tracked background job; a run left alone was
+  stopped five times (twice inside the 2 h+ post-global-route design repair). Keep a background watcher on the
+  flow's PID the whole time and start a new one when it reaches its time limit.
+- `resume` handles a run that was stopped before it finished any step (it restarts that step from the previous
+  run's state) and finds the next step by the name of the last finished one (composite steps such as
+  `OpenROAD.RepairAntennas` log sub-steps that get no step directory).
+- Disk: the routed database, the Magic and KLayout GDS files and LibreLane's final copy of every view need about
+  12 GB at the end. Prune during the run (the watcher can call `prune` every 10 min), delete the heavy files of
+  earlier resume runs once the newest state no longer refers to them, and use `final --tag` (hard links) when the
+  final copy fails for disk.
+- Detailed routing took 5 h 40 on 3 threads at 12.2 GB peak; timing repair after global routing about 3 h.
+
 ### How to improve it (in order of value)
 
-0. Route a new layout from the v2.1 RTL (defect 0 is fixed in the RTL; the p20e netlist still has it).
-1. Close hold: rerun with `--macro-hold 1.3` (about 10 h here), then re-check with `asic_ihp.py sta`.
+0. Done in v2.3 (p23a): new layout from the fixed RTL (defect 0), `--macro-hold 1.3` and post-global-route timing
+   repair (defect 1, hold met in all corners).
+1. Slow corner to 50 MHz (p23b: 45.3 MHz). The AXI read-splitter stage was done in v2.3 (p23b). Still needed:
+   a register after the edge-buffer read in `g2d_raster` (20 logic-only paths, -1.74 ns) together with fewer
+   pre-route hold-delay cells (225 paths). Next version: RTL plus one layout (p23b analysis above).
 2. Run the missing signoff (DRC, LVS, antenna repair, IR drop) on a machine with 32 GB or more.
 3. Slow-corner speed: break the ready / valid chain of the critical path in RTL, then let timing repair work
    after global routing (`RUN_POST_GRT_RESIZER_TIMING`) with real wire estimates.
@@ -147,6 +288,83 @@ every 10-14 hours); `asic_ihp.py resume` continues from the last finished step a
 5. Harden the large blocks (rasterizer, texture cache, dividers) separately and assemble them: each stage then
    fits a small machine and the top level routes in minutes.
 6. Power and test: clock gating at the unit level, scan insertion, memory BIST on the tied-off macro pins.
+
+## Cross-check: Design Compiler on FreePDK45 (external run, 2026-11-26)
+
+A third party synthesized the v2.3 RTL with the p23b fixes (the new burst registers of `g2d_axi_rd`, such as
+`bv_q` and `b_chunk_q`, are in the netlist) with Synopsys Design Compiler Y-2026.03-SP1 at 45 nm. That machine
+holds the scripts, reports and netlist. The repository keeps only this summary.
+
+**Setup:**
+- Library: `gscl45nm`, the OSU standard-cell library for FreePDK45. It is an academic library: 33 cells, typical
+  corner only, drive strengths X1 to X8, no scan or clock-gating cells.
+- Script: `compile_ultra -retime` with register merging. Retiming moved registers, so many flip-flops are named
+  `R_<n>` and no longer match the RTL.
+- Clock: the project SDC `syn/constraints/g2d_top.sdc` (same file as here) at its default 1.667 ns (600 MHz), with
+  the 60 % input and output budgets. The reset synchronizer output is a false path.
+- SRAMs: the 48 RAM instances (`g2d_sram_1p/2p`) are empty black boxes, with no area and no timing.
+- No wire-load model, ideal clocks.
+- The `dc.log` handed over is from a later rerun that stopped at license checkout. The reports are from the earlier
+  successful run (about 29 min of compile time).
+
+**Results:**
+
+| Item | Value |
+|---|---|
+| Cell area (logic only, SRAMs excluded) | 1.449 mm2: combinational 0.975, sequential 0.474 |
+| Cells | 391 678; 57 403 sequential; 82 946 buffers / inverters |
+| NAND2 equivalents (NAND2X1 = 1.877 um2) | about 772 k (IHP s10 synthesis: about 1.03 M, different library and tool) |
+| Setup at 600 MHz (typical) | **not met**: WNS -0.47 ns, TNS -1029 ns, 10 114 violating endpoints |
+| Clock from the worst flop-to-flop path | 1.667 + 0.46 = 2.13 ns, **about 470 MHz**. This is an upper bound: no wires, ideal clocks, no SRAM timing, typical corner only |
+| Hold, max transition, max capacitance | no violations (not meaningful with ideal clocks and no wire load) |
+
+The flip-flop count matches our IHP synthesis to 0.1 % (57 403 against 57 464 for s10). Two different tools
+keep the same state, so neither removes or duplicates registers by mistake.
+
+Area by unit (local area of a hierarchy level includes the units that were flattened into it):
+
+| Unit | Area (mm2) | Share |
+|---|---|---|
+| `u_pix` total | 1.242 | 85.7 % |
+| `u_xform` (perspective transform, dividers) | 0.217 | 14.9 % |
+| `u_raster` (edge setup, 3 dividers, winding accumulator) | 0.213 | 14.7 % |
+| `u_cache` (texture cache tags / control, data in SRAM) | 0.178 | 12.3 % |
+| `u_blend` | 0.138 | 9.5 % |
+| `u_texel` | 0.135 | 9.3 % |
+| `u_grad` (gradients; inverse square root 0.074) | 0.131 | 9.0 % |
+| `u_pix` local (mask, walker, texture address, destination reader, ...) | 0.190 | 13.1 % |
+| top local (AXI master, CSR, command fetch and parse) | 0.127 | 8.7 % |
+| `u_check` / `u_state` / `u_fill` | 0.030 / 0.029 / 0.021 | 5.6 % |
+
+Setup violations by unit at 600 MHz (count, worst slack, total negative slack):
+
+| Unit | Endpoints | Worst | TNS |
+|---|---|---|---|
+| `u_cache` | 5195 | -0.24 | -406 |
+| `u_axi` | 1220 | -0.31 | -75 |
+| `u_blend` | 576 | -0.45 | -120 |
+| `u_raster` | 522 | -0.44 | -79 |
+| `u_texel` | 348 | -0.44 | -86 |
+| `u_check` | 207 | -0.46 | -56 |
+| `u_mask`, `u_walk`, `u_tex_addr`, `u_fill`, `u_fetch`, `u_csr` | 23-167 each | -0.31 .. -0.43 | -4 .. -38 each |
+
+**Findings:**
+1. The worst path, `m_axi_rid_i` to `m_axi_rready_o` (-0.47 ns), runs combinationally from an input port to an
+   output port. RREADY is the ready of the client that RID addresses (`rtl/axi/g2d_axi_rd.sv:278`, spec/arch.md
+   §4.3). This does not follow the AXI rule of no combinational paths between the inputs and outputs of a
+   master or slave interface (corrected 2026-11-27; this summary first said AXI allows it, docs/v2.3 D-11), and it
+   uses up the input and output budgets of the same cycle: at 60 % + 60 % it can never meet timing, whatever the
+   clock. This is the R-channel part of Q-RTL-1 (docs/OPEN_QUESTIONS.md), now
+   measured. Fix: an R register slice inside the IP, which gives one cycle more read latency.
+2. `g2d_draw_check` stage 1 (multiply plus 34-bit adds): -0.46 ns even after retiming. This is the other part of
+   Q-RTL-1. `g2d_fill` setup follows at -0.38 ns.
+3. `g2d_blend`, `g2d_texel`, `g2d_raster`, `g2d_walk`, `g2d_tex_addr`: each is about 0.45 ns (27 %) too slow at
+   600 MHz. Each needs one more pipeline stage, or a faster library.
+4. The texture cache has the most violators (5195), but they are shallow (-0.24 ns worst).
+5. These numbers are not a 600 MHz verdict for a production 40/45 nm process. The academic library is slower and
+   larger than commercial ones, and wires, clock tree and SRAM timing are missing. They do give the order of the
+   blocks to pipeline first. A real number needs a commercial library with SRAM timing models and a placed run
+   (physical synthesis or place and route).
 
 ## Gate-level simulation
 
@@ -164,6 +382,15 @@ Result on the reference netlist (run p20e, 638 k cells, 2026-11-16; `make asic-g
 | `test_gls_top`: fills in all formats, soft reset, random streams (3 of the 4 top-level tests of the RAM-variant subset; `mem_qos_system` reads internal signals and cannot run on a flat netlist) | pass, bit-exact against the golden model |
 | `test_gls_sys`: random system streams (`sys01`: paths, gradients, blits) | **fails** on p20e: memory mismatch in a path draw (defect 0 above); strict expected failure |
 | `test_sv2v_equiv`: the sv2v output alone on `sys01` (PDK SRAM models) | failed with the same bytes before the v2.1 fix; passes since |
+
+Result on the v2.3 layout p23a (2026-11-24, `G2D_GLS_NETLIST=build/asic/ihp/p23a/runs/pnr_r7/final/nl/g2d_top.nl.v`):
+`test_gls_top` and `test_gls_sys` (`sys01`, with path draws) **pass**, bit-exact against the golden model (1 h 12
+including the netlist build); the synthesized netlist s12 passed the same pair before place and route (1 h 08).
+Defect 0 is fixed in the layout.
+
+Result on the v2.3 layout p23b (2026-11-26, `G2D_GLS_NETLIST=build/asic/ihp/p23b/runs/pnr_r3/final/nl/g2d_top.nl.v`):
+`test_gls_top`, `test_gls_sys` (`sys01`) and `test_sv2v_equiv` **pass** (3 passed, 1 h 21 including the netlist
+build); the synthesized netlist s13 passed the same tests before place and route (1 h 09).
 
 The bench runs in black-box mode on a netlist (`dv/common/g2d_env.py`): all checks through the ports stay (memory
 against the model, PERF draw / pixel / beat / stall counters, write signature, RAM-collision flags); the white-box

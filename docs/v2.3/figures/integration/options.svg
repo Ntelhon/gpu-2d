@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 748 362" width="748" height="362" role="img" aria-labelledby="options-title options-description">
+<title id="options-title">Integration parameter dependencies</title>
+<desc id="options-description">Four parameter groups each influence the interface or function at the right.</desc>
+<defs>
+  <marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+    <path d="M0 0 L8 4 L0 8 Z" fill="#486474"/>
+  </marker>
+</defs>
+<rect x="0" y="0" width="748" height="362" fill="#fff"/>
+<path d="M282 45 H364" fill="none" stroke="#486474" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="12" y="12" width="270" height="66" rx="6" fill="#fff" stroke="#a6bccc" stroke-width="1.2"/>
+<text x="147.0" y="38" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#132d3d">Memory bus widths</text>
+<text x="147.0" y="59" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="400" fill="#486474">DATA_W, ADDR_W, ID_W</text>
+<rect x="364" y="12" width="372" height="66" rx="6" fill="#fff" stroke="#a6bccc" stroke-width="1.2"/>
+<text x="550.0" y="38" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#132d3d">AXI4 master pin shape</text>
+<text x="550.0" y="59" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="400" fill="#486474">Beat bytes, address aperture, IDs</text>
+<path d="M282 132 H364" fill="none" stroke="#486474" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="12" y="99" width="270" height="66" rx="6" fill="#eaf4f7" stroke="#137181" stroke-width="1.2"/>
+<text x="147.0" y="125" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#132d3d">Per-port crossings</text>
+<text x="147.0" y="146" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="400" fill="#486474">CFG_ASYNC, MEM_ASYNC</text>
+<rect x="364" y="99" width="372" height="66" rx="6" fill="#fff" stroke="#a6bccc" stroke-width="1.2"/>
+<text x="550.0" y="125" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#132d3d">Clocked interface boundaries</text>
+<text x="550.0" y="146" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="400" fill="#486474">CDC depths, pointer synchronization</text>
+<path d="M282 219 H364" fill="none" stroke="#486474" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="12" y="186" width="270" height="66" rx="6" fill="#fff" stroke="#a6bccc" stroke-width="1.2"/>
+<text x="147.0" y="212" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#132d3d">Optional graphics</text>
+<text x="147.0" y="233" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="400" fill="#486474">FEATURES[5:0]</text>
+<rect x="364" y="186" width="372" height="66" rx="6" fill="#fff" stroke="#a6bccc" stroke-width="1.2"/>
+<text x="550.0" y="212" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#132d3d">Capabilities and draw validation</text>
+<text x="550.0" y="233" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="400" fill="#486474">HWCFG[31:26] reports the mask</text>
+<path d="M282 306 H364" fill="none" stroke="#486474" stroke-width="1.6" marker-end="url(#arrow)"/>
+<rect x="12" y="273" width="270" height="66" rx="6" fill="#fff" stroke="#a6bccc" stroke-width="1.2"/>
+<text x="147.0" y="299" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#132d3d">Interrupt configuration</text>
+<text x="147.0" y="320" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="400" fill="#486474">IRQ_PULSE, IRQ_ACTIVE_LOW</text>
+<rect x="364" y="273" width="372" height="66" rx="6" fill="#fff" stroke="#a6bccc" stroke-width="1.2"/>
+<text x="550.0" y="299" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="700" fill="#132d3d">Core-domain irq_o</text>
+<text x="550.0" y="320" text-anchor="middle" font-family="DejaVu Sans, sans-serif" font-size="12" font-weight="400" fill="#486474">Level/pulse selection and polarity</text>
+</svg>

@@ -57,6 +57,8 @@ packages, the C header, `docs/regs.md`, the bus wrappers and the packaging files
 - Use [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `test:`, `docs:`, `chore:`,
   `refactor:`. Keep commits small; every commit must build and pass the existing tests.
 - History on `main` is never rewritten. Releases are tagged on `main` (`vX.Y`).
+- A release also sets `version` and `date-released` in `CITATION.cff` and the version and date of the BibTeX entry
+  in the README ("Citing G2D"); `scripts/tests/test_citation.py` checks them against `CHANGELOG.md`.
 
 ### Pull requests
 

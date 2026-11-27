@@ -352,16 +352,18 @@ vg_lite_error_t drv_emit_blit(vg_lite_buffer_t *target, vg_lite_buffer_t *source
     return drv_emit_rect(draw->x0, draw->y0, draw->x1, draw->y1);
 }
 
+/* ox, oy: blit_rect's rect origin. The matrix maps the rect's top-left texel to its origin (rendering.md §7.2, Q-API-31),
+ * so the texel (x, y) of the image is drawn where M maps (x - ox, y - oy): M x T(-ox, -oy), composed in double. */
 static vg_lite_error_t blit(vg_lite_buffer_t *target, vg_lite_buffer_t *source, const g2d_rect_t *srect,
                             vg_lite_matrix_t *matrix, vg_lite_blend_t blend, vg_lite_color_t color,
-                            vg_lite_filter_t filter, int copy)
+                            vg_lite_filter_t filter, int copy, int32_t ox, int32_t oy)
 {
     vg_lite_error_t e = drv_check_open();
     double m[3][3];
     g2d_rect_t clip;
     g2d_blit_setup_t bs;
     uint32_t paint;
-    int rc;
+    int rc, i;
     if (e != VG_LITE_SUCCESS)
         return e;
     if ((e = drv_check_target(target)) != VG_LITE_SUCCESS)
@@ -376,6 +378,8 @@ static vg_lite_error_t blit(vg_lite_buffer_t *target, vg_lite_buffer_t *source, 
     if (!copy && source->image_mode == VG_LITE_NONE_IMAGE_MODE)
         return VG_LITE_SUCCESS;           /* v1.6: the image mode that draws nothing */
     drv_matrix_d(matrix, m);
+    for (i = 0; i < 3; ++i)
+        m[i][2] = m[i][2] - (double)ox * m[i][0] - (double)oy * m[i][1];
     drv_clip_g2d(target, &clip);
     rc = g2d_geom_blit_setup(DRV_CM(m), srect, &clip, &bs);
     if (rc != G2D_GEOM_OK)
@@ -392,7 +396,7 @@ vg_lite_error_t vg_lite_blit(vg_lite_buffer_t *target, vg_lite_buffer_t *source,
     if (!source)
         return VG_LITE_INVALID_ARGUMENT;
     r.x0 = 0; r.y0 = 0; r.x1 = source->width; r.y1 = source->height;
-    return blit(target, source, &r, matrix, blend, color, filter, 0);
+    return blit(target, source, &r, matrix, blend, color, filter, 0, 0, 0);
 }
 
 vg_lite_error_t vg_lite_blit_rect(vg_lite_buffer_t *target, vg_lite_buffer_t *source, vg_lite_rectangle_t *rect,
@@ -403,7 +407,7 @@ vg_lite_error_t vg_lite_blit_rect(vg_lite_buffer_t *target, vg_lite_buffer_t *so
     if (!source || !rect || rect->width < 0 || rect->height < 0)
         return VG_LITE_INVALID_ARGUMENT;
     r.x0 = rect->x; r.y0 = rect->y; r.x1 = rect->x + rect->width; r.y1 = rect->y + rect->height;
-    return blit(target, source, &r, matrix, blend, color, filter, 0);
+    return blit(target, source, &r, matrix, blend, color, filter, 0, rect->x, rect->y);
 }
 
 /* Translate-only copy, blend NONE, point sampling, global alpha / colour keys / image options off. */
@@ -422,7 +426,7 @@ vg_lite_error_t vg_lite_copy_image(vg_lite_buffer_t *target, vg_lite_buffer_t *s
     m.m[0][0] = 1.0f; m.m[1][1] = 1.0f; m.m[2][2] = 1.0f;
     m.m[0][2] = (vg_lite_float_t)(dx - sx);
     m.m[1][2] = (vg_lite_float_t)(dy - sy);
-    return blit(target, source, &r, &m, VG_LITE_BLEND_NONE, 0, VG_LITE_FILTER_POINT, 1);
+    return blit(target, source, &r, &m, VG_LITE_BLEND_NONE, 0, VG_LITE_FILTER_POINT, 1, 0, 0);
 }
 
 /* ------------------------------------------------------------------------------------------------ */

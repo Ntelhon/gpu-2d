@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 320" width="860" height="320" role="img" aria-labelledby="raster-title raster-desc">
+<title id="raster-title">Path edge and winding flow</title>
+<desc id="raster-desc">Edge preparation, state, events and winding accumulation leading to path coverage.</desc>
+<defs>
+<marker id="end" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#486474"/></marker>
+<marker id="start" viewBox="0 0 8 8" refX="0" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M8,0 L0,4 L8,8 Z" fill="#486474"/></marker>
+</defs>
+<style>
+text {font-family:"DejaVu Sans",sans-serif; font-size:14px; fill:#132d3d}
+.heading {font-size:15px;font-weight:700}
+.mono {font-family:"DejaVu Sans Mono",monospace;font-size:13px;fill:#486474}
+.eyebrow {font-size:13px; fill:#486474; font-weight:700; letter-spacing:1px}
+.muted {font-size:13px; fill:#486474}
+.label {font-size:13px; fill:#486474}
+</style>
+<rect width="860" height="320" fill="#ffffff"/>
+<path d="M190,75 L230,75" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M402,75 L442,75" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M614,75 L658,75" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M750,109 L750,182" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M658,216 L614,216" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M442,216 L402,216" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M230,216 L190,216" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<rect x="18" y="42" width="172" height="67" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="104.0" y="71.5" text-anchor="middle" class="heading">AXI edge data</text>
+<text x="104.0" y="89.5" text-anchor="middle" class="mono">16-byte edge records</text>
+<rect x="230" y="42" width="172" height="67" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="316.0" y="71.5" text-anchor="middle" class="heading">Edge preparation</text>
+<text x="316.0" y="89.5" text-anchor="middle" class="mono">g2d_edge_load u_load</text>
+<rect x="442" y="42" width="172" height="67" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="528.0" y="71.5" text-anchor="middle" class="heading">Edge constants</text>
+<text x="528.0" y="89.5" text-anchor="middle" class="mono">u_ebuf</text>
+<rect x="658" y="42" width="184" height="67" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="750.0" y="71.5" text-anchor="middle" class="heading">Band / active list</text>
+<text x="750.0" y="89.5" text-anchor="middle" class="mono">u_sbuf / u_abuf</text>
+<rect x="658" y="182" width="184" height="69" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="750.0" y="212.5" text-anchor="middle" class="heading">Crossing events</text>
+<text x="750.0" y="230.5" text-anchor="middle" class="mono">g2d_raster</text>
+<rect x="442" y="182" width="172" height="69" rx="5" fill="#eaf4f7" stroke="#137181"/>
+<text x="528.0" y="212.5" text-anchor="middle" class="heading">Winding update</text>
+<text x="528.0" y="230.5" text-anchor="middle" class="mono">g2d_wind_acc u_acc</text>
+<rect x="230" y="182" width="172" height="69" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="316.0" y="212.5" text-anchor="middle" class="heading">Coverage sweep</text>
+<text x="316.0" y="230.5" text-anchor="middle" class="mono">nonzero / even–odd</text>
+<rect x="18" y="182" width="172" height="69" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="104.0" y="212.5" text-anchor="middle" class="heading">Pixel join</text>
+<text x="104.0" y="230.5" text-anchor="middle" class="mono">path coverage</text>
+<text x="18" y="293" text-anchor="start" class="muted">Left to right at the top, then right to left. Storage and operators are grouped by raster phase.</text>
+</svg>

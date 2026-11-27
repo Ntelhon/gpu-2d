@@ -47,7 +47,7 @@ REPEAT / REFLECT spread reported by `gcFEATURE_BIT_VG_IM_REPEAT_REFLECT`. Everyt
 |---|---|---|---|
 | `vg_lite_clear(target, rect, color)` | P1 | v1 | Solid fill, no blend, ignores global alpha/colour key. Honours the scissor (OPEN_QUESTIONS Q-API-1). `rect==NULL` means the whole target. |
 | `vg_lite_blit(target, src, matrix, blend, color, filter)` | P2 | v1 | Full 3x3 matrix. Affine and perspective. |
-| `vg_lite_blit_rect(target, src, rect, matrix, blend, color, filter)` | P2 | v1 | `rect` is the source sub-rectangle. |
+| `vg_lite_blit_rect(target, src, rect, matrix, blend, color, filter)` | P2 | v1 | `rect` is the source sub-rectangle; its top-left texel goes to the matrix origin (v2.2, rendering.md §7.2, Q-API-31). |
 | `vg_lite_copy_image` | P2 | v1 | Driver maps it to a translate-only blit with `VG_LITE_BLEND_NONE`, point filter. |
 | `vg_lite_blit2` | — | v1.6 (driver) | The two blits in order (source0 with matrix0, then source1 with matrix1), the same blend and filter; no colour parameter: MULTIPLY-mode sources use white (assumption, v1.6 question 10) |
 | `vg_lite_set_mirror` | — | v1.6 | `BOTTOM_TOP` stores target row y at row H − 1 − y for later draws (`TGT_FMT.FLIP_Y`, rendering.md §5.8) |

@@ -34,7 +34,7 @@ LINT_VARIANTS := g2d_axi2axil:-GDATA_W=32,-GID_W=1 g2d_axi2axil:-GDATA_W=512,-GA
                  g2d_top:-GFEATURES=0 g2d_top:-GRST_STAGES=0
 
 .PHONY: help all check-tools regs regs-check lint test smoke regress code-coverage lvgl live live-perf baremetal-check model clean \
-        lvgl-chs doom-host doom-sw doom-sdimage doom-package fpga-setup fpga fpga-sw fpga-package fpga-ooc fpga-sim-build fpga-sim formal freertos-sw linux-kmod linux-dt-check \
+        lvgl-chs doom-host doom-sw doom-sdimage doom-package showcase-sw showcase-package fpga-setup fpga fpga-sw fpga-package fpga-ooc fpga-sim-build fpga-sim formal freertos-sw linux-kmod linux-dt-check \
         asic-synth asic-pnr asic-report asic-gls
 
 help:
@@ -57,11 +57,14 @@ help:
 	@echo "  lvgl-chs    LVGL VG-Lite demos linked at 0x9000_0000 (build/lvgl_chs) for the FPGA test's LVGL frame"
 	@echo "  fpga-sw     bare-metal test ELFs + expected output (build/fpga/sw), RISC-V GCC"
 	@echo "  fpga-package board package for the Genesys2 machine (build/fpga/g2d_board_pkg.tar.gz)"
+	@echo "  showcase-sw  G2D feature showcase for Cheshire (build/fpga/showcase, docs/SHOWCASE.md); needs make lvgl"
+	@echo "  showcase-package  showcase board package (build/fpga/showcase_pkg.tar.gz), FPGA_TRIM_MASK as fpga-package"
 	@echo "  fpga-ooc    G2D out-of-context synthesis + P&R for the Genesys2 part (build/fpga/ooc<MHz>)"
 	@echo "  fpga-sim    Cheshire + G2D SoC simulation on Verilator (build/fpga/socsim), FPGA_ELF=<elf>"
 	@echo "  freertos-sw FreeRTOS test ELFs for Cheshire (build/fpga/freertos), needs scripts/fetch_freertos.sh"
 	@echo "  linux-kmod  build sw/linux/g2d.ko against each KDIRS tree + export check (build/linux/v<ver>)"
 	@echo "  linux-dt-check  validate the DT binding and the Cheshire node with dtschema (DTSCHEMA_BIN, CHS_ROOT)"
+	@echo "  linux-image SD-card image: Cheshire Linux + g2d.ko + self-test (build/linux/image; docs/FPGA.md §6)"
 	@echo "  asic-synth  g2d_top synthesis on IHP SG13G2, LibreLane (build/asic/ihp/<ASIC_SYNTH>, docs/ASIC.md)"
 	@echo "  asic-pnr    floorplan to signoff from asic-synth at ASIC_PERIOD ns (build/asic/ihp/<ASIC_TAG>)"
 	@echo "  asic-report area, cells, per-corner slack and fmax of ASIC_TAG"
@@ -221,6 +224,14 @@ FPGA_MHZ    ?= 50
 FPGA_ELF    ?=
 FPGA_ASYNC  ?= 0     # 1: v1.1 async build (G2D core 100 MHz, ports at the SoC clock through the CDC)
 FPGA_TRIM   ?= 0     # 1: v1.2 trimmed Cheshire (no USB, iDMA, bus-error units, I2C; VGA kept)
+# per-unit Cheshire trim, hex mask: bit 0 USB, 1 iDMA, 2 bus-error units, 3 I2C (Q-FPGA-9). The untrimmed Cheshire with
+# every G2D unit does not fit the XC7K325T (204 291 LUT of 203 800, 2026-11-18): board builds use FPGA_TRIM_MASK=6
+FPGA_TRIM_MASK ?=
+# Q-FPGA-10 bisection: FPGA_RASTER=v12 builds the bitstream with the v1.2 rasterizer (fpga/alt/raster_v12, the last
+# version whose paths were correct on the board) instead of rtl/raster; own output dir suffix _r12
+FPGA_RASTER ?=
+FPGA_RTL = $(if $(filter v12,$(FPGA_RASTER)),$(filter-out rtl/raster/%,$(RTL_SRCS)) $(sort $(wildcard fpga/alt/raster_v12/*.sv)),$(RTL_SRCS))
+FPGA_SUFFIX = $(if $(filter v12,$(FPGA_RASTER)),_r12,)
 FPGA_DOOM   ?= 0     # 1: DOOM side project: chs_ps2 keyboard receiver on the USB HID pins (bitstream *_doom)
 SOCSIM_ASYNC = $(if $(filter 1,$(FPGA_ASYNC)),--async,) $(if $(filter 1,$(FPGA_TRIM)),--trim,) $(if $(filter 1,$(FPGA_DOOM)),--ps2,)
 fpga-setup:
@@ -232,7 +243,7 @@ fpga-ooc: regs
 	  -tclargs . $$(python3 -c "print(1000.0/$(FPGA_MHZ))") $(addprefix $(CURDIR)/,$(RTL_PKGS) $(RTL_SRCS)) >/dev/null
 	@grep -E "G2D_OOC_DONE" build/fpga/ooc$(FPGA_MHZ)$(OOC_TAG)/vivado.log
 fpga: regs
-	CHS_ROOT=$(CHS_ROOT) G2D_FPGA_ASYNC=$(FPGA_ASYNC) G2D_FPGA_TRIM=$(FPGA_TRIM) G2D_FPGA_DOOM=$(FPGA_DOOM) fpga/scripts/build_fpga.sh $(RTL_PKGS) $(RTL_SRCS)
+	CHS_ROOT=$(CHS_ROOT) G2D_FPGA_ASYNC=$(FPGA_ASYNC) G2D_FPGA_TRIM=$(FPGA_TRIM) G2D_FPGA_TRIM_MASK=$(FPGA_TRIM_MASK) G2D_FPGA_DOOM=$(FPGA_DOOM) G2D_FPGA_SUFFIX=$(FPGA_SUFFIX) fpga/scripts/build_fpga.sh $(RTL_PKGS) $(FPGA_RTL)
 fpga-sw: model
 	CHS_ROOT=$(CHS_ROOT) PYTHON=$(PYTHON) fpga/scripts/build_sw.sh
 # v2.0 FreeRTOS test for Cheshire (sw/apps/freertos): ELFs + expected CRCs from the host test (needs make model with
@@ -244,6 +255,11 @@ KDIRS ?= $(HOME)/tools/src/linux-v5.10.7 $(HOME)/tools/src/linux-v6.12.117
 KMOD_CROSS ?= $(if $(wildcard $(HOME)/tools/riscv64-elf/bin/riscv64-unknown-elf-gcc),$(HOME)/tools/riscv64-elf/bin/,)riscv64-unknown-elf-
 linux-kmod: regs-check
 	$(PYTHON) scripts/build_kmod.py --cross $(KMOD_CROSS) $(addprefix --kdir ,$(KDIRS))
+# Linux SD-card image for Cheshire + G2D (docs/FPGA.md §6): Cheshire's cva6-sdk Linux with g2d.ko, the Linux
+# self-test and the G2D device-tree node. Needs make fpga-setup, buildroot's host packages, a bare-metal RISC-V GCC
+# (zero-stage loader), sgdisk; output build/linux/image/g2d_linux_sd.img
+linux-image: model
+	CHS_ROOT=$(CHS_ROOT) JOBS=$(JOBS) fpga/scripts/build_linux.sh
 DTSCHEMA_BIN ?= $(HOME)/tools/dtschema-venv/bin
 DTC ?= $(HOME)/tools/src/linux-v6.12.117/scripts/dtc/dtc
 linux-dt-check:
@@ -272,8 +288,13 @@ doom-sdimage: doom-sw
 	CHS_ROOT=$(CHS_ROOT) fpga/scripts/mk_doom_sd.sh
 doom-package:
 	fpga/scripts/package_doom.sh
+# G2D feature showcase (docs/SHOWCASE.md): LVGL + VGLite demo pages, bare metal on Cheshire, VGA output
+showcase-sw: regs
+	CHS_ROOT=$(CHS_ROOT) LVGL_DIR=$(LVGL_DIR) JOBS=$(JOBS) fpga/scripts/build_showcase_sw.sh
+showcase-package:
+	G2D_FPGA_TRIM_MASK=$(or $(FPGA_TRIM_MASK),6) fpga/scripts/package_showcase.sh
 fpga-package:
-	CHS_ROOT=$(CHS_ROOT) G2D_FPGA_TRIM=$(FPGA_TRIM) fpga/scripts/package.sh
+	CHS_ROOT=$(CHS_ROOT) G2D_FPGA_TRIM=$(FPGA_TRIM) G2D_FPGA_TRIM_MASK=$(FPGA_TRIM_MASK) G2D_FPGA_SUFFIX=$(FPGA_SUFFIX) fpga/scripts/package.sh
 fpga-sim-build: regs
 	CHS_ROOT=$(CHS_ROOT) $(PYTHON) fpga/sim/socsim.py build $(SOCSIM_ASYNC) --rtl $(RTL_PKGS) $(RTL_SRCS)
 fpga-sim: fpga-sim-build

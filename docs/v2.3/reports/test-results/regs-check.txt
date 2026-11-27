@@ -1,0 +1,6 @@
+python3 scripts/gen_regs.py --check
+python3 scripts/gen_wrappers.py --check
+python3 scripts/gen_packaging.py --check
+python3 scripts/gen_drv_api.py --check
+python3 scripts/check_sdc.py syn/constraints/g2d_top.sdc
+check_sdc: syn/constraints/g2d_top.sdc: OK

@@ -165,10 +165,14 @@ module g2d_raster #(
     .re_i(eb_re), .raddr_i(eb_raddr), .rdata_o(eb_rdata), .coll_o(coll_eb));
   // state per parity, two RAMs: band-setup divisions (~cur_q) and row write-backs (the pass's parity) never share
   // a write port
+  // read enable per parity buffer, decoded outside the generate loop (Q-FPGA-10: Vivado 2024.2 built
+  // `sb_re && pass_par_q == 1'(b)` inverted, the pass read the buffer its band setup had not written)
+  logic [1:0]    sb_re_v;
+  assign sb_re_v = {sb_re & pass_par_q, sb_re & ~pass_par_q};
   for (genvar b = 0; b < 2; b++) begin : g_sbuf
     g2d_ram_1r1w #(.WIDTH($bits(st_t)), .DEPTH(MAX_EDGES)) u_sbuf (
       .clk_i, .we_i(sb_we[b]), .waddr_i(sb_waddr[b]), .wdata_i(sb_wdata[b]), .wbe_i(1'b1),
-      .re_i(sb_re && pass_par_q == 1'(b)), .raddr_i(sb_raddr), .rdata_o(sb_rdata_p[b]),   // only the pass's parity
+      .re_i(sb_re_v[b]), .raddr_i(sb_raddr), .rdata_o(sb_rdata_p[b]),   // only the pass's parity
       .coll_o(coll_sb[b]));
   end
   assign sb_rdata = sb_rdata_p[pass_par_q];

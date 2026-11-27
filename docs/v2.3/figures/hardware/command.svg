@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 405" width="860" height="405" role="img" aria-labelledby="command-title command-desc">
+<title id="command-title">GPU command submission sequence</title>
+<desc id="command-desc">Host submission, command and input reads, output writes, responses and fence completion.</desc>
+<defs>
+<marker id="end" viewBox="0 0 8 8" refX="8" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L8,4 L0,8 Z" fill="#486474"/></marker>
+<marker id="start" viewBox="0 0 8 8" refX="0" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M8,0 L0,4 L8,8 Z" fill="#486474"/></marker>
+</defs>
+<style>
+text {font-family:"DejaVu Sans",sans-serif; font-size:14px; fill:#132d3d}
+.heading {font-size:15px;font-weight:700}
+.mono {font-family:"DejaVu Sans Mono",monospace;font-size:13px;fill:#486474}
+.eyebrow {font-size:13px; fill:#486474; font-weight:700; letter-spacing:1px}
+.muted {font-size:13px; fill:#486474}
+.label {font-size:13px; fill:#486474}
+</style>
+<rect width="860" height="405" fill="#ffffff"/>
+<path d="M135,64 L135,371" fill="none" stroke="#486474" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M430,64 L430,371" fill="none" stroke="#486474" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M723,64 L723,371" fill="none" stroke="#486474" stroke-width="1.5" stroke-dasharray="5 4"/>
+<path d="M135,100 L723,100" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M135,145 L430,145" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M430,181 L723,181" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M723,218 L430,218" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M430,255 L723,255" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M723,292 L430,292" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<path d="M430,335 L135,335" fill="none" stroke="#486474" stroke-width="1.5" marker-end="url(#end)"/>
+<rect x="36" y="14" width="198" height="50" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="135.0" y="35.0" text-anchor="middle" class="heading">Host</text>
+<text x="135.0" y="53.0" text-anchor="middle" class="mono">Software</text>
+<rect x="331" y="14" width="198" height="50" rx="5" fill="#eaf4f7" stroke="#137181"/>
+<text x="430.0" y="35.0" text-anchor="middle" class="heading">GPU</text>
+<text x="430.0" y="53.0" text-anchor="middle" class="mono">CSR and execution</text>
+<rect x="624" y="14" width="198" height="50" rx="5" fill="#ffffff" stroke="#a6bccc"/>
+<text x="723.0" y="35.0" text-anchor="middle" class="heading">Memory</text>
+<text x="723.0" y="53.0" text-anchor="middle" class="mono">AXI4 target</text>
+<text x="429.0" y="92" text-anchor="middle" class="label">Publish command buffer and resources</text>
+<text x="282.5" y="137" text-anchor="middle" class="label">CMD_ADDR then CMD_KICK</text>
+<text x="576.5" y="173" text-anchor="middle" class="label">Request commands and draw inputs</text>
+<text x="576.5" y="210" text-anchor="middle" class="label">Return requested data</text>
+<text x="576.5" y="247" text-anchor="middle" class="label">Write target data</text>
+<text x="576.5" y="284" text-anchor="middle" class="label">Complete write responses</text>
+<text x="282.5" y="327" text-anchor="middle" class="label">FENCE_SEQ readable · optional IRQ</text>
+<text x="18" y="392" text-anchor="start" class="muted">Time flows downward. Messages are logical operations rather than cycle offsets.</text>
+</svg>

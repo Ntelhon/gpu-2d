@@ -29,9 +29,11 @@ results.xml
 # if a committed copy is stale.
 gen/
 
-# Images produced by tests (reference vectors live under */refs/ and are whitelisted there)
+# Images produced by tests (reference vectors live under */refs/ and are whitelisted there; docs/img holds the
+# README images)
 *.png
 !**/refs/**/*.png
+!docs/img/*.png
 
 # Vivado / synthesis
 *.jou

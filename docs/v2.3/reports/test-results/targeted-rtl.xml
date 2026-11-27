@@ -1,0 +1,16 @@
+<?xml version='1.0' encoding='utf-8'?>
+<testsuites name="pytest tests">
+  <testsuite name="pytest" errors="0" failures="0" skipped="0" tests="11" time="99.258" timestamp="2026-11-26T07:54:04.663792+00:00">
+    <testcase classname="dv.tests.test_csr_regs" name="test_csr_regs" time="5.332" />
+    <testcase classname="dv.tests.test_csr_top" name="test_csr_top" time="5.935" />
+    <testcase classname="dv.tests.test_csr_top" name="test_csr_top_depth16" time="5.502" />
+    <testcase classname="dv.tests.test_feat" name="test_feat[full]" time="18.418" />
+    <testcase classname="dv.tests.test_feat" name="test_feat[none]" time="17.769" />
+    <testcase classname="dv.tests.test_top" name="test_top_irq_modes" time="17.908" />
+    <testcase classname="dv.tests.test_cdc" name="test_cdc_fifo[cfg]" time="4.980" />
+    <testcase classname="dv.tests.test_cdc" name="test_cdc_fifo[mem]" time="5.077" />
+    <testcase classname="dv.tests.test_cdc" name="test_cdc_fifo[mem3]" time="4.934" />
+    <testcase classname="dv.tests.test_cdc" name="test_cdc_fifo[jit]" time="6.854" />
+    <testcase classname="dv.tests.test_cdc" name="test_cdc_fifo[jit_d2]" time="6.124" />
+  </testsuite>
+</testsuites>

@@ -15,10 +15,36 @@ if [ "${G2D_FPGA_TRIM:-0}" = 1 ]; then   # v1.7: trimmed Cheshire (make fpga FPG
   BIT=$ROOT/build/fpga/impl_trim/g2d_chs_trim.genesys2.bit
   BIT_ASYNC=$ROOT/build/fpga/impl_async_trim/g2d_chs_async_trim.genesys2.bit
 fi
+if [ -n "${G2D_FPGA_TRIM_MASK:-}" ]; then   # per-unit trim (make fpga FPGA_TRIM_MASK=<hex>): build_fpga.sh's _tm<mask> dirs
+  BIT=$(dirname "$BIT")_tm${G2D_FPGA_TRIM_MASK}/$(basename "$BIT")
+  BIT_ASYNC=$(dirname "$BIT_ASYNC")_tm${G2D_FPGA_TRIM_MASK}/$(basename "$BIT_ASYNC")
+fi
+if [ -n "${G2D_FPGA_SUFFIX:-}" ]; then   # RTL variants (Makefile FPGA_RASTER=v12 -> _r12)
+  BIT=$(dirname "$BIT")${G2D_FPGA_SUFFIX}/$(basename "$BIT")
+  BIT_ASYNC=$(dirname "$BIT_ASYNC")${G2D_FPGA_SUFFIX}/$(basename "$BIT_ASYNC")
+fi
 SW=$ROOT/build/fpga/sw
 
 for f in "$BIT" "$SW/g2d_fpga_test.board.elf" "$SW/expected.txt"; do
   [ -f "$f" ] || { echo "package: missing $f (make fpga / make fpga-sw)" >&2; exit 1; }
+done
+# a bitstream whose build failed (timing not met: impl_g2d.tcl keeps it "for inspection only") is not packaged: on the
+# board it computes wrong results (2026-11-19, WNS -0.131 ns, Q-FPGA-10). G2D_PACKAGE_ANY=1 packages it anyway.
+built_ok() {   # $1 = bitstream; its build log is vivado.log next to it
+  local log; log=$(dirname "$1")/vivado.log
+  [ -f "$log" ] && grep -q "^G2D_IMPL_DONE" "$log"
+}
+for b in "$BIT" "$BIT_ASYNC"; do
+  [ -f "$b" ] || continue
+  if ! built_ok "$b"; then
+    if [ "${G2D_PACKAGE_ANY:-0}" = 1 ]; then
+      echo "package: WARNING: $b did not pass its build (timing?), packaged because G2D_PACKAGE_ANY=1" >&2
+    else
+      echo "package: $b did not pass its build: $(grep -h '^G2D_IMPL_ERROR' "$(dirname "$b")/vivado.log" 2>/dev/null || echo 'no G2D_IMPL_DONE in vivado.log')" >&2
+      echo "package: see $(dirname "$b")/timing_paths.impl.rpt; G2D_PACKAGE_ANY=1 packages it anyway (results unreliable)" >&2
+      exit 1
+    fi
+  fi
 done
 rm -rf "$PKG"
 mkdir -p "$PKG/openocd"
@@ -31,7 +57,7 @@ if [ -f "$SW/lvgl_fb.raw" ]; then
 fi
 # OpenOCD config with the CRC-checked loader, and the program as a flat image for it (the ELF's one LOAD segment)
 cp "$ROOT/fpga/genesys2/openocd_g2d.tcl" "$PKG/openocd/"
-OBJCOPY=${OBJCOPY:-riscv64-unknown-elf-objcopy}
+if [ -z "${OBJCOPY:-}" ]; then . "$(dirname "$0")/rv_gcc.sh"; OBJCOPY=$RV_GCC_BIN/riscv64-unknown-elf-objcopy; fi
 command -v "$OBJCOPY" >/dev/null || { echo "package: $OBJCOPY not in PATH (source scripts/env.sh)" >&2; exit 1; }
 "$OBJCOPY" -O binary "$PKG/g2d_fpga_test.board.elf" "$PKG/g2d_fpga_test.board.bin"
 python3 - "$PKG/g2d_fpga_test.board.elf" "$PKG/g2d_fpga_test.board.bin" <<'PY'

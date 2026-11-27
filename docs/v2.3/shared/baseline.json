@@ -1,0 +1,23 @@
+{
+  "project": "G2D GPU IP",
+  "design_cycle": "v2.3",
+  "branch": "main",
+  "commit": "f663f6cfd0fda85728f3fffaeb32a837aa6f9558",
+  "commit_timestamp": "2026-11-27T03:35:45+00:00",
+  "web_repository": "https://github.com/Ntelhon/GPU",
+  "hardware_version": "0.4.0",
+  "device_id": "0x47324420",
+  "command_stream": "1",
+  "vg_lite_api": "3.0.0",
+  "vg_lite_header": "7",
+  "vg_lite_upstream_release": "4.0.135",
+  "linux_ioctl_abi": "1",
+  "diagram_design_commit": "b228c5d77794a84150fca41b22940bb316b1398d",
+  "documentation_revision": "1.0",
+  "documentation_status": "Draft for engineering review",
+  "creation_date": "2026-11-26",
+  "timezone": "Europe/Istanbul",
+  "tag": "v2.3",
+  "review_commit": "c1934e1",
+  "review_note": "Checks ran on c1934e1; c1934e1, 652c8f1 and the release commit have identical RTL, register schema, model, driver and verification sources."
+}

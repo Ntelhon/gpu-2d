@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="author" content="G2D GPU IP">
+<meta name="description" content="$subtitle">
+<title>$title</title>
+<style>$stylesheet</style>
+</head>
+<body>
+<header class="cover">
+  <p class="kicker">G2D GPU IP / TECHNICAL DOCUMENTATION</p>
+  <h1>$title</h1>
+  <p class="deck">$subtitle</p>
+  <p class="status">$status</p>
+  <dl>
+    <dt>Document</dt><dd>$document_id · Revision $revision</dd>
+    <dt>Design cycle</dt><dd>$design_cycle · <code>$branch</code></dd>
+    <dt>Source commit</dt><dd><code>$commit</code></dd>
+    <dt>Updated</dt><dd>$updated</dd>
+    <dt>Intended audience</dt><dd>$audience</dd>
+  </dl>
+</header>
+<section class="front">
+  <h1>Document control</h1>
+  <table>
+    <tbody>
+      <tr><th scope="row">Source baseline</th><td><a href="$commit_url"><code>$commit</code></a><br>$commit_date</td></tr>
+      <tr><th scope="row">Hardware identification</th><td><code>ID</code> $device_id · CSR <code>VERSION</code> $hardware_version</td></tr>
+      <tr><th scope="row">Command encoding</th><td>Command stream v$command_stream</td></tr>
+      <tr><th scope="row">Software interfaces</th><td>Vendored VG-Lite API $vg_lite_api, header $vg_lite_header, upstream release $vg_lite_upstream_release<br>Linux ioctl ABI $linux_ioctl_abi</td></tr>
+      <tr><th scope="row">Document revision</th><td>$revision · $status</td></tr>
+      <tr><th scope="row">Created / updated</th><td>$created / $updated</td></tr>
+    </tbody>
+  </table>
+  <h2>Revision history</h2>
+  <table>
+    <thead><tr><th>Revision</th><th>Date</th><th>Description</th></tr></thead>
+    <tbody><tr><td>$revision</td><td>$created</td><td>Initial documentation for the pinned design snapshot.</td></tr></tbody>
+  </table>
+</section>
+<nav class="index" aria-label="Contents">
+  <h1>Contents</h1>
+  $contents
+</nav>
+<section class="index" aria-label="Lists of figures and tables">
+  $visual_lists
+</section>
+<main>
+$body
+</main>
+</body>
+</html>

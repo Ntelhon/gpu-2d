@@ -134,7 +134,7 @@ def run(top: str, module: str, params: dict | None = None, tag: str = "", testca
         results_xml=str(build_dir / f"results_{module}_s{os.environ.get('SEED', '1')}_{os.getpid()}.xml"),
         seed=os.environ.get("SEED"),
         extra_env=env,
-        plusargs=["+verilator+rand+reset+2", f"+verilator+seed+{int(os.environ.get('SEED', '1')) + 1}"] +
+        plusargs=[f"+verilator+rand+reset+{os.environ.get('G2D_RAND_RESET', '2')}", f"+verilator+seed+{int(os.environ.get('SEED', '1')) + 1}"] +
                  ([f"+verilator+coverage+file+{cov_dat(module, tag or top)}"] if code_cov else []),
         waves=waves,
     )

@@ -3,6 +3,8 @@
  * (lv_conf_internal.h). The build selects the variant:
  *   G2D_LV_VG     1: VG-Lite draw unit on the G2D vg_lite driver (software backend), 0: LVGL software renderer
  *   G2D_LV_DEPTH  32 or 16 (LV_COLOR_DEPTH)
+ *   G2D_LV_BAREMETAL  1: the bare-metal showcase on Cheshire (sw/apps/showcase, fpga/scripts/build_showcase_sw.sh):
+ *                 no ThorVG (C++; only LVGL's software vector path uses it), no demos, errors-only log
  * LVGL's bundled VG-Lite driver (LV_USE_VG_LITE_DRIVER, src/libs/vg_lite_driver) is vendor code: it stays
  * off and its directory is excluded from the build (independent implementation, docs/PROJECT_RULES.md). */
 #ifndef LV_CONF_H
@@ -32,14 +34,22 @@
 /* vector graphics: gradient fills, lv_vector API (strokes, radial gradients); the software renderer draws
  * them with LVGL's bundled ThorVG (MIT, src/libs/thorvg), the VG-Lite build with our driver */
 #define LV_USE_VECTOR_GRAPHIC 1
+#if defined(G2D_LV_BAREMETAL) && G2D_LV_BAREMETAL
+#define LV_USE_THORVG 0
+#define LV_USE_THORVG_INTERNAL 0
+#else
 #define LV_USE_THORVG 1
 #define LV_USE_THORVG_INTERNAL 1
+#endif
 
 #define LV_USE_DRAW_VG_LITE G2D_LV_VG
 #if LV_USE_DRAW_VG_LITE
 #define LV_VG_LITE_USE_GPU_INIT 0          /* main.c calls vg_lite_init() */
 #define LV_VG_LITE_USE_ASSERT 0            /* a failing vg_lite call is logged (test_lvgl.py fails on it), not a hang */
 #define LV_USE_VG_LITE_DRIVER 0            /* never the bundled vendor driver */
+/* vg_lite_blit_rect places the rect's top-left texel at the matrix origin, as LVGL expects (rendering.md §7.2, Q-API-31,
+ * driver change 2026-11-23): LVGL may use the rect offset (clipped glyphs in partial redraws). */
+#define LV_VG_LITE_DISABLE_BLIT_RECT_OFFSET 0
 #ifdef G2D_LV_TVG                          /* tv32: LVGL's own VG-Lite simulator on ThorVG (src/debugging/vg_lite_tvg, */
 #define LV_USE_VG_LITE_THORVG 1            /* MIT) instead of our driver: a third-party reading of the vg_lite API */
 #else
@@ -48,7 +58,11 @@
 #endif
 
 #define LV_USE_LOG 1
+#if defined(G2D_LV_BAREMETAL) && G2D_LV_BAREMETAL
+#define LV_LOG_LEVEL LV_LOG_LEVEL_ERROR       /* the UART is slow: warnings (e.g. glyph alignment) every frame */
+#else
 #define LV_LOG_LEVEL LV_LOG_LEVEL_WARN
+#endif
 #define LV_LOG_PRINTF 1
 
 /* time-dependent overlays off: frames must not depend on host speed */
@@ -68,8 +82,10 @@
 #define LV_FONT_MONTSERRAT_40 1
 #define LV_FONT_DEFAULT &lv_font_montserrat_14
 
+#if !(defined(G2D_LV_BAREMETAL) && G2D_LV_BAREMETAL)
 #define LV_USE_DEMO_WIDGETS 1
 #define LV_USE_DEMO_BENCHMARK 1
 #define LV_USE_DEMO_VECTOR_GRAPHIC 1
+#endif
 
 #endif /* LV_CONF_H */

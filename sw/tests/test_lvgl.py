@@ -363,3 +363,55 @@ def test_three_way_with_vg_lite_tvg(demos, tmp_path):
                                (np.abs(v - s).max(2) > 24))
         d = np.abs(v - s).max(2)[agree]
         assert (d > 24).mean() <= 0.001 and d.max() <= 56, (demo, (d > 24).mean(), d.max())
+
+
+def test_control_panel_alarm_cycle(demos, tmp_path):
+    """The RGB565 replay should enter and clear its alarm as the trace crosses 80 C."""
+    run = subprocess.run([str(demos / "lvgl_demo_vg16"), "panel", "640", "480", "240",
+                          str(tmp_path / "panel"), "60"], capture_output=True, text=True)
+    assert run.returncode == 0 and "[Error]" not in run.stdout + run.stderr
+    # Sample the interior of the status background, clear of the centered label.
+    status_pixel = (46 * 640 + 435) * 2
+    states = []
+    for frame in (60, 120, 180, 240):
+        data = (tmp_path / f"panel_{frame:04d}.raw").read_bytes()
+        assert len(data) == 640 * 480 * 2
+        states.append(int.from_bytes(data[status_pixel:status_pixel + 2], "little"))
+    assert states == [0x6EF7, 0xFDEC, 0x6EF7, 0x6EF7]
+
+
+def test_showcase_pages(demos, tmp_path):
+    """G2D feature showcase (docs/SHOWCASE.md) on the golden-model backend: every page renders with every VGLite call
+    succeeding (the program exits 3 on the first error), every page animates, the pages differ, and the cycling mode
+    shows page 2 after 8 s of simulated time."""
+    exe = demos / "lvgl_demo_vg16"
+    frames = {}
+    for page in range(5):
+        run = subprocess.run([str(exe), "showcase", "640", "480", "24", str(tmp_path / f"p{page}"), "12"],
+                             capture_output=True, text=True, env={**os.environ, "G2D_SHOWCASE_PAGE": str(page)})
+        assert run.returncode == 0, (page, run.stderr[-2000:])
+        a, b = ((tmp_path / f"p{page}_{f:04d}.raw").read_bytes() for f in (12, 24))
+        assert len(a) == 640 * 480 * 2 and a != b, f"page {page} does not animate"
+        frames[page] = b
+    assert len({v for v in frames.values()}) == 5
+    run = subprocess.run([str(exe), "showcase", "640", "480", "250", str(tmp_path / "cyc"), "0"],
+                         capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr[-2000:]
+    cyc = (tmp_path / "cyc_0250.raw").read_bytes()          # 8.25 s: page 2, 250 ms in
+    title = slice(0, 640 * 80 * 2)                           # the page title rows
+    assert cyc[title] == frames[1][title] and cyc[title] != frames[0][title]
+
+
+def test_showcase_direct_mode_matches_full(demos, tmp_path):
+    """The board runs the showcase with LVGL in DIRECT mode (showcase_chs.c): only the changed areas are repainted and
+    the demo areas are drawn after LVGL. Every frame must equal the full-redraw frame of the host runner, across the
+    page changes of the cycling mode (8 s per page) and the panel's moving gauges."""
+    exe = demos / "lvgl_demo_vg16"
+    out = {}
+    for mode, extra in (("full", {}), ("direct", {"G2D_SHOWCASE_DIRECT": "1"})):
+        run = subprocess.run([str(exe), "showcase", "640", "480", "1260", str(tmp_path / mode), "30"],
+                             capture_output=True, text=True, env={**os.environ, **extra})
+        assert run.returncode == 0, (mode, run.stderr[-2000:])
+        out[mode] = [(tmp_path / f"{mode}_{f:04d}.raw").read_bytes() for f in range(30, 1261, 30)]
+    for i, (a, b) in enumerate(zip(out["full"], out["direct"])):
+        assert a == b, f"frame {30 * (i + 1)}: DIRECT-mode frame differs from the full redraw"

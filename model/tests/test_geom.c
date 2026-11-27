@@ -211,6 +211,15 @@ static void test_blit_setup(void) {
     }
     CHECK(fabs(maxw - 1.0) < 1e-6);
   }
+  /* strong perspective far from the origin (a 128 x 96 card turning 61 degrees about its horizontal axis at
+     (313, 185), showcase page 2): from the corners alone |i| / s = 2.03 does not fit s1.30, so s = max |w row| /
+     1.999 (rendering.md §9.3 step 3; INVALID before 2026-11-23) */
+  {
+    const double fm[3][3] = {{1, 1.24437, 189.27}, {0, 1.22029, 126.426}, {0, 0.00397561, 0.809171}};
+    const g2d_rect_t fsrc = {0, 0, 128, 96}, fclip = {28, 114, 408, 256};
+    CHECK(g2d_geom_blit_setup(fm, &fsrc, &fclip, &s) == G2D_GEOM_OK);
+    CHECK(s.persp == 1 && s.xf[6] == 0 && s.xf[8] == 2146409906 && s.xf[7] < 0);   /* rha(1.999 * 2^30) */
+  }
   /* singular */
   {
     const double sing[3][3] = {{0, 0, 0}, {0, 1, 0}, {0, 0, 1}};

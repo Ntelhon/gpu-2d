@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-/* v2.0 Linux HAL host test: the vg_lite driver with the Linux HAL (sw/hal/linux) over a fake /dev/g2d
- * (fake_g2d.c, the kernel driver's semantics over the golden model). Checks:
+/* v2.0 Linux HAL test: the vg_lite driver with the Linux HAL (sw/hal/linux).
+ *   - host (ctest test_linux_hal, G2D_LINUX_FAKE): over a fake /dev/g2d (fake_g2d.c, the kernel driver's semantics
+ *     over the golden model);
+ *   - board (g2d_linux_test in the `make linux-image` root file system): over the real /dev/g2d of sw/linux/g2d.ko.
+ * Checks:
  *   - the device: INFO, one opener at a time (EBUSY), writes to the window registers refused (EPERM) and the window
  *     unchanged, the HAL's mem_cpu refuses addresses outside the pool;
  *   - drawing: the shared sequence (sw/tests/freertos/g2d_seq.c) gives the CRCs of the model HAL run (seq_ref, passed
@@ -14,12 +17,23 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include "fake_g2d.h"
 #include "g2d_hal.h"
 #include "g2d_seq.h"
 #include "generated/g2d_regs.h"
 #include "uapi/g2d_ioctl.h"
 #include "vg_lite.h"
+
+#ifdef G2D_LINUX_FAKE
+#include "fake_g2d.h"
+#define T_OPEN fake_open
+#define T_IOCTL fake_ioctl
+#else
+#include <sys/ioctl.h>
+#define T_OPEN open
+#define T_IOCTL ioctl
+#endif
+
+int g2d_hal_linux_fd(void);   /* sw/hal/linux/g2d_hal_linux.c */
 
 enum { N = 3, ROUNDS = 3 };
 static int g_fail, g_checks;
@@ -59,12 +73,13 @@ int main(int argc, char **argv)
     CHECK(hal != NULL, "open");
     if (!hal)
         return 1;
-    CHECK(fake_open("/dev/g2d", O_RDWR) < 0 && errno == EBUSY, "second open: EBUSY");
+    CHECK(T_OPEN(getenv("G2D_DEVICE") ? getenv("G2D_DEVICE") : "/dev/g2d", O_RDWR) < 0 && errno == EBUSY,
+          "second open: EBUSY");
     CHECK(hal->reg_read(hal->ctx, G2D_CSR_ID) == 0x47324420u, "ID through REG_READ");
     win_lo = hal->reg_read(hal->ctx, G2D_CSR_ADDR_WIN_LO);
     r.off = G2D_CSR_ADDR_WIN_LO;
     r.value = 0;
-    CHECK(fake_ioctl(42, G2D_IOC_REG_WRITE, &r) < 0 && errno == EPERM, "window write refused");
+    CHECK(T_IOCTL(g2d_hal_linux_fd(), G2D_IOC_REG_WRITE, &r) < 0 && errno == EPERM, "window write refused");
     CHECK(hal->reg_read(hal->ctx, G2D_CSR_ADDR_WIN_LO) == win_lo, "window unchanged");
     CHECK(hal->mem_cpu(hal->ctx, win_lo - 4096u, 16) == NULL, "mem_cpu outside the pool");
 

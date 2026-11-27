@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 270" width="840" height="270" role="img" aria-labelledby="title description">
+<title id="title">Linux buffer address translation</title>
+<desc id="description">An allocation&#x27;s offset ties CPU virtual and device DMA address views to a single coherent pool.</desc>
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="7" refX="7" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#486474"/></marker>
+<marker id="highlight" markerWidth="8" markerHeight="7" refX="7" refY="3.5" orient="auto"><path d="M0,0 L7,3.5 L0,7 Z" fill="#137181"/></marker>
+</defs>
+<rect x="0" y="0" width="840" height="270" fill="#ffffff"/>
+<path d="M420,86 V115" fill="none" stroke="#137181" stroke-width="1.65" marker-end="url(#highlight)"/>
+<path d="M289,150 H198 Q190,150 190,158 V191" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<path d="M551,150 H642 Q650,150 650,158 V191" fill="none" stroke="#486474" stroke-width="1.65" marker-end="url(#arrow)"/>
+<rect x="275" y="22" width="290" height="64" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="420.0" y="44" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">G2D_IOC_ALLOC</text>
+<text x="420.0" y="66" text-anchor="middle" font-family="DejaVu Sans Mono" font-size="13" font-weight="400" fill="#486474">returns a pool-relative offset</text>
+<rect x="289" y="115" width="262" height="64" rx="6" fill="#eaf4f7" stroke="#137181" stroke-width="1.5"/>
+<text x="420.0" y="137" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">One coherent DMA pool</text>
+<text x="420.0" y="159" text-anchor="middle" font-family="DejaVu Sans" font-size="13" font-weight="400" fill="#486474">length = pool_size</text>
+<rect x="22" y="191" width="336" height="64" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="190.0" y="213" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">CPU virtual address</text>
+<text x="190.0" y="235" text-anchor="middle" font-family="DejaVu Sans Mono" font-size="13" font-weight="400" fill="#486474">mmap base + offset</text>
+<rect x="482" y="191" width="336" height="64" rx="6" fill="#ffffff" stroke="#a6bccc" stroke-width="1.5"/>
+<text x="650.0" y="213" text-anchor="middle" font-family="DejaVu Sans" font-size="16" font-weight="600" fill="#132d3d">GPU low address</text>
+<text x="650.0" y="235" text-anchor="middle" font-family="DejaVu Sans Mono" font-size="13" font-weight="400" fill="#486474">pool_gpu + offset</text>
+</svg>

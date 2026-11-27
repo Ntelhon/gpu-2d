@@ -1,0 +1,48 @@
+# Software Guide evidence and discrepancy record
+
+**Guide** G2D-SG. **Software validation checkout** `b2ab04f57081196fb04121c8ba25b4c1cef8c32a`, `v2.3-asic`. The same software, RTL and verification sources are present at the package baseline `652c8f1cd88da9c43ff3b5c57c0453db873842f4`. The change between those commits is in engineering documentation. Both commits identify development history. Hardware ID and header/ABI versions are independently extracted.
+
+## Traceability
+
+| Guide scope | Claim or review item | Primary repository evidence | Cross-check |
+|---|---|---|---|
+| §1, version identifiers | G2D hardware version `0.4.0`, header API 3.0/header 7/release 4.0.135, Linux ABI v1 | `spec/regs.yaml` version; `sw/include/generated/g2d_regs.h` ID/VERSION resets; `sw/include/vg_lite.h:43–55`; `sw/linux/uapi/g2d_ioctl.h` G2D_IOCTL_VERSION | `drv_core.c` get_info, get_product_info; Linux hal_open INFO gate |
+| §2, Figure 1 | VG-Lite builds with C geometry and one link-selected HAL; model, live, bare-metal and Linux code paths; FreeRTOS overlay | `sw/CMakeLists.txt` build targets; `sw/hal/g2d_hal.h` callback table; `sw/hal/*`; `dv/live/CMakeLists.txt`; `fpga/scripts/build_sw.sh` source list | Build graph, generated wrappers and program tests |
+| §3.1, Table 2 | CSR offsets, window, queue status, W1C/reset/IRQ | `spec/regs.yaml`; `sw/include/generated/g2d_regs.h`; `rtl/csr/g2d_csr_top.sv` and `rtl/csr/g2d_ctrl.sv`; `rtl/csr/generated/g2d_csr_regs.sv` | Direct model test checked ID and fence status |
+| §3.2, Table 3 | Address flags, 1–8192 dimensions, stride, alignment, formats and packed plane layout | `sw/driver/vg_lite/drv_buffer.c` drv_fmt, drv_row_bytes, drv_yuv_planes, drv_check_buffer, allocate, map; `rtl/cmdproc/g2d_draw_check.sv`; `rtl/axi/g2d_axi_rd.sv`, `rtl/axi/g2d_axi_wr.sv`; `spec/rendering.md` layout descriptions | Clear/blit model byte check; class support checked against RTL validation |
+| §3.3, Table 4 and Figure 2 | Packet opcodes, byte lengths/alignment, draw fields, fence/order, double-buffer and kick mechanics | `rtl/cmdproc/g2d_cmd_parse.sv`, `rtl/cmdproc/g2d_cmd_fetch.sv`; `sw/driver/vg_lite/drv_core.c:115–237`; `sw/driver/vg_lite/vg_lite_drv.h:33–39`; `spec/commands.md` | Raw example 18 little-endian words in a 72-byte kick, W1C fence and eight pixels |
+| §3.4 | CPU/GPU visibility, timeout, halt/reset and serialization | `sw/driver/vg_lite/drv_core.c:22–257`; `sw/driver/vg_lite/drv_buffer.c` upload and flush_mapped_buffer; `drv_api.c` lock wrappers | `test_robust`, `test_threads`, mock Linux CTest |
+| §4 and Appendix C | Linkage, table signatures, model controls and recorder, timing semantics | `sw/hal/g2d_hal.h`; `sw/hal/model/g2d_hal_model.h`, `g2d_hal_model.cpp`; `dv/live/g2d_live.cpp` | Signature comparison to public headers; model CTests |
+| §5 | Cheshire base/pool, volatile MMIO, ordered memory and IRQ hooks; FreeRTOS semaphore/lock and example | `sw/hal/baremetal/g2d_hal_baremetal.c`; `sw/apps/baremetal/syscalls.c`; `sw/apps/baremetal/g2d_fpga_test.c`; `fpga/scripts/build_sw.sh`; `sw/hal/freertos/g2d_freertos.c`; `sw/apps/freertos/main_chs.c`; `fpga/scripts/build_freertos_sw.sh` | Inspected build target/output names and historical simulation record in `docs/STATUS.md` |
+| §6.1 | Platform match, resource requirements, pool/IRQ/misc setup, single opener | `sw/linux/g2d_drv.c` g2d_probe, g2d_open, platform registration; `sw/linux/bindings/gpu/g2d.yaml`; `sw/linux/dts/g2d-cheshire.dtsi` | Host test validates second opener rejection with ABI analogue |
+| §6.2, Table 8 and Figure 3 | DMA pool offset formula, validation, mmap, no drain on file release | `sw/linux/g2d_drv.c` g2d_ioctl, g2d_mmap, g2d_release; `sw/linux/uapi/g2d_ioctl.h`; `sw/hal/linux/g2d_hal_linux.c` allocator/map | Direct INFO example compiled with real UAPI |
+| §6.3, Figure 4 | IRQ ack/count/wait; ABI v1 version check and synchronized HAL | `sw/linux/g2d_drv.c` g2d_isr, WAIT; `sw/hal/linux/g2d_hal_linux.c`; `sw/driver/vg_lite/drv_core.c` fence wait | Host mock Linux CTest; diagram is one allowed wait-first event order |
+| §6.4, §9 | Build targets, module, tools, environment and image paths | `Makefile` model, live, lvgl, baremetal-check, fpga-sw, freertos-sw, linux-kmod, linux-dt-check, linux-image; `scripts/build_kmod.py`; `fpga/scripts/build_linux.sh`; `docs/FPGA.md` historical Cheshire procedure | Host model built fresh. Cross-target deployment commands inspected and target execution unverified here. |
+| §7, Appendix A | 102 public VG-Lite declarations, 86 implemented wrappers, 16 stubs | `sw/include/vg_lite.h`, `sw/include/vg_lite_g2d.h`; `sw/driver/vg_lite/drv_api.h` and corresponding `drv_*.c`; `scripts/gen_drv_api.py`, `scripts/gen_vglite_stubs.py`; `docs/v2.3/software_guide/api-notes.txt` | Driver wrapper freshness and generated guide reference compared to declarations and implementation files |
+| §8 and Appendix B | Direct clear, VG-Lite clear/blit/readback and Linux INFO examples | `docs/v2.3/software_guide/examples/*.c`; existing board firmware and `sw/tests/linux/test_linux_hal.c` | Results in next section |
+| §9, §10 | Diagnostic commands, limitations and known unsupported combinations | `sw/driver/vg_lite/drv_core.c`; `rtl/cmdproc/g2d_draw_check.sv`; `spec/arch.md` errors; `sw/linux/g2d_drv.c`; generated stub and pin/header declarations | Diagnostic examples use actual register names and codes |
+
+## Validation
+
+- Fresh `make model MODEL_BUILD=/tmp/g2d-v23-doc-model JOBS=4` built the C/C++ userspace driver, geometry, model and Linux fake-device test. It passed all seven CTests, including driver, optional-feature, recovery, thread and fake Linux HAL checks. The optional FreeRTOS host test was not present in this configured run.
+- `vg_lite_demo.c` and `raw_clear_model.c` compiled as C99 with GCC using `-Wall -Wextra -Werror`, and linked against the freshly built model and geometry libraries. Execution checked 16 pixels of clear plus image blit, and respectively eight raw rectangle output pixels plus model fence pending status. Physical IRQ delivery was not exercised.
+- `linux_info.c` and the VG-Lite application with the real Linux HAL compiled and linked as native userspace GNU C99. There was no `/dev/g2d` device node, prepared target kernel or RISC-V target compiler in the documentation environment. No live-device run, kernel rebuild or board validation was performed.
+- `python3 scripts/gen_drv_api.py --check` succeeded. The software guide appendix generator checks the public declaration/wrapper intersection and matches a single implementation source for each covered function. It embeds the example files verbatim.
+
+## Discrepancies and resolution
+
+| Prior text or assumption | Verified source behaviour and documentation treatment |
+|---|---|
+| `docs/PROGRAMMING.md` groups FreeRTOS and Linux as level-IRQ acknowledgement examples | The Linux ISR acknowledges enabled pending bits. FreeRTOS writes all ones to W1C IRQ status via its HAL. The bare-metal WFI hook claims and completes the PLIC, while the driver re-arms and polls fences. The guide keeps those paths distinct. |
+| `spec/api-subset.md` describes flush as non-blocking | `drv_flush(0)` can wait through `kick` for queue space and `buffer_free` for next-buffer reuse. The reference now distinguishes this from the all-work wait performed by finish. |
+| The historical subset's last table lists 24-bit inputs, YUV and colour operations as planned | The active `drv_fmt_raw`, draw validation and feature queries implement these with their real availability gates. Current tables use source support and runtime flags. |
+| The upstream header may suggest a feature enum directly tracks every implemented API | `vg_lite_query_feature` lists a narrow switch. Masks, mirroring and dual-source function declarations cannot be classified from enum values alone. Appendix A and `HWCFG` describe actual capabilities. |
+| Generic HAL documentation says a CPU mapping can fail for inaccessible ranges | Linux checks the offset and size. Bare-metal `mem_cpu` reconstructs the address from the pool high word and does not validate bounds. The guide assigns that responsibility to the integration. |
+| `docs/PROGRAMMING.md` describes a protected DMA pool and buffer retirement but does not distinguish abrupt raw close from driver quiescence | `g2d_release` frees allocation records without stopping the engine. The guide documents the distinction, the need to quiesce before raw release, and the follow-up if stopping cannot be confirmed. |
+| `G2D_IOC_SYNC` comments imply per-direction cache maintenance and the WAIT comment labels the count output-only | Actual SYNC range-checks then calls `mb()` regardless of direction. WAIT consumes the client's seen count and writes the current count even on timeout. The guide uses implementation behaviour. |
+
+## Remaining uncertainties and follow-up
+
+- The executable examples establish software behavior on the host model. Validate real post-reset Linux open, coherent DMA visibility, hardware IRQs and pixel results using the target module, device tree and application image. Validate the selected bare-metal and FreeRTOS configurations on the target as separate checks.
+- Historical module-build, RTL simulation and FPGA evidence is attributed to the recorded configurations. It does not establish Linux board readiness or a new ASIC hardware capability.
+- The API appendix groups all declarations and describes current operations and important constraints. Exact pixel blend equations and path geometry semantics refer to the pinned rendering specification and the implementing source.

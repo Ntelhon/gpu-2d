@@ -1,0 +1,74 @@
+@page {
+  size: A4;
+  margin: 18mm 16mm 16mm;
+  font: 8pt "DejaVu Sans", sans-serif;
+  color: #486474;
+  @top-left { content: "G2D GPU IP / TECHNICAL DOCUMENTATION"; }
+  @top-right { content: "$document_id · REV $revision"; }
+  @bottom-left { content: "$branch · $short_commit · $updated"; }
+  @bottom-right { content: counter(page) " / " counter(pages); }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font: 10pt/1.47 "DejaVu Sans", sans-serif;
+  color: #132d3d;
+  hyphens: manual;
+}
+a { color: #176678; text-decoration: underline; overflow-wrap: anywhere; }
+.cover {
+  padding: 26mm 3mm 0;
+  border-top: 6pt solid #137181;
+  break-after: page;
+}
+.cover h1 {
+  color: #132d3d; font-size: 36pt; line-height: 1.13; margin: 5mm 0 4mm;
+  border: 0; padding: 0;
+}
+.cover .kicker {
+  font: 700 9pt "DejaVu Sans Mono", monospace; color: #137181; letter-spacing: 0.075em;
+}
+.cover .deck { color: #486474; font-size: 15pt; line-height: 1.35; }
+.cover .status {
+  display: inline-block; background: #eaf4f7; color: #153e52; padding: 1.7mm 3mm;
+  margin: 11mm 0 8mm; border-left: 3pt solid #137181;
+}
+.cover dl {
+  display: grid; grid-template-columns: 36mm 1fr; border-top: 0.35pt solid #a6bccc;
+  padding-top: 6mm; column-gap: 4mm; row-gap: 3mm;
+}
+.cover dt { color: #486474; font-weight: bold; }
+.cover dd { margin: 0; }
+.front, .index { break-after: page; }
+.front h1, .index h1 { margin-top: 0; }
+.index ul { list-style: none; padding: 0; margin: 0 0 7mm; }
+.index li { margin: 0.8mm 0; break-inside: avoid; }
+.index li.sub { margin-left: 5mm; color: #486474; }
+.index a { text-decoration: none; }
+.index a::after { content: leader(".") target-counter(attr(href), page); color: #486474; }
+h1, h2, h3, h4 { color: #153e52; break-after: avoid; line-height: 1.25; }
+h1 { font-size: 19pt; margin: 7mm 0 3mm; padding-bottom: 1.7mm; border-bottom: 0.55pt solid #a6bccc; }
+h2 { font-size: 13.6pt; margin: 5mm 0 2mm; }
+h3 { font-size: 11pt; margin: 4mm 0 1.4mm; }
+h4 { font-size: 10pt; margin: 3mm 0 1.3mm; }
+p { margin: 0 0 3mm; widows: 2; orphans: 2; }
+li { margin-bottom: 1.4mm; }
+li p { margin-bottom: 1.4mm; }
+table { border-collapse: collapse; margin: 2mm 0 4mm; width: 100%; font-size: 8.75pt; line-height: 1.34; }
+th { background: #184354; color: #ffffff; text-align: left; font-weight: bold; }
+th, td { padding: 1.4mm 1.8mm; vertical-align: top; border: 0.45pt solid #ccdce3; overflow-wrap: anywhere; }
+tr:nth-child(even) td { background: #f0f6f8; }
+tr { break-inside: avoid; }
+thead { display: table-header-group; }
+th p, td p, td li { margin: 0; }
+.table-caption { margin: 4mm 0 1mm; color: #486474; font-size: 9pt; break-after: avoid; }
+code { color: #153e52; font: 0.88em "DejaVu Sans Mono", monospace; overflow-wrap: anywhere; }
+pre {
+  border-left: 2pt solid #137181; background: #f0f6f8; padding: 2.8mm;
+  white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.3; font-size: 9.4pt;
+}
+figure { margin: 4mm 0 5mm; break-inside: avoid; }
+figure img, p img { display: block; width: auto; height: auto; max-width: 100%; max-height: 177mm; margin: auto; }
+figcaption { font-size: 9pt; margin: 2mm 0 0; color: #486474; }
+blockquote { border-left: 2pt solid #a6bccc; margin: 3mm 0; padding-left: 4mm; color: #425d6b; }
+hr { border: 0; border-top: 0.45pt solid #a6bccc; margin: 4mm 0; }
