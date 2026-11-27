@@ -20,8 +20,8 @@ authors:
     family-names: Karabulut
 version: "2.3"
 date-released: 2026-11-26
-repository-code: "https://github.com/Ntelhon/GPU"
-url: "https://github.com/Ntelhon/GPU"
+repository-code: "https://github.com/Ntelhon/gpu-2d"
+url: "https://github.com/Ntelhon/gpu-2d"
 # The schema takes SPDX licence IDs only, so the hardware exception is given in the abstract.
 license: Apache-2.0
 keywords:

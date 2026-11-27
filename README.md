@@ -1,6 +1,6 @@
 # G2D — 2D / 2.5D Vector Graphics GPU IP
 
-[![ci](https://github.com/Ntelhon/GPU/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ntelhon/GPU/actions/workflows/ci.yml)
+[![ci](https://github.com/Ntelhon/gpu-2d/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Ntelhon/gpu-2d/actions/workflows/ci.yml)
 ![Hardware licence: SHL-2.1](https://img.shields.io/badge/hardware-SHL--2.1-blue)
 ![Software licence: Apache-2.0](https://img.shields.io/badge/software-Apache--2.0-blue)
 
@@ -145,13 +145,13 @@ BibTeX (biblatex `@software`; with classic BibTeX styles use `@misc` and put the
   title   = {{G2D}: A {2D} / {2.5D} Vector Graphics {GPU} {IP} Compatible with the {VGLite} {API}},
   version = {2.3},
   date    = {2026-11-26},
-  url     = {https://github.com/Ntelhon/GPU},
+  url     = {https://github.com/Ntelhon/gpu-2d},
   note    = {Hardware: Apache-2.0 WITH SHL-2.1, software: Apache-2.0}
 }
 ```
 
 APA: Karabulut, F. (2026). *G2D: A 2D / 2.5D vector graphics GPU IP compatible with the VGLite API* (Version 2.3)
-[Computer software]. https://github.com/Ntelhon/GPU
+[Computer software]. https://github.com/Ntelhon/gpu-2d
 
 ## Licensing
 
